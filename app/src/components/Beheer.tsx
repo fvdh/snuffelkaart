@@ -70,7 +70,7 @@ const fromHash = (): View => { const h = location.hash.slice(1) as View; return 
 
 function Panel({ s, out }: { s: Session; out: () => void }) {
   const [view, setView] = useState<View>(fromHash), [rows, setRows] = useState<MRow[] | null>(null), [err, setErr] = useState('');
-  const [days, setDays] = useState(30), [q, setQ] = useState(''), [pal, setPal] = useState(false);
+  const [days, setDays] = useState(30), [q, setQ] = useState(''), [shopQ, setShopQ] = useState(''), [pal, setPal] = useState(false);
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches));
   const go = (v: View) => { setView(v); history.replaceState(null, '', `#${v}`); scrollTo(0, 0); };
   useEffect(() => { const h = () => setView(fromHash()); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
@@ -142,8 +142,8 @@ function Panel({ s, out }: { s: Session; out: () => void }) {
         filters={[['Alles', () => true], ...(['org', 'chk', 'unconf', 'cancel'] as const).map(k => [STATUS[k].replace(' door organisator', ''), (i: Item) => i.row.status === k] as Filter)]} empty="Geen markten de komende 7 dagen." />
     : view === 'bijdragen' ? <Contribs s={s} setUndo={setUndo} />
     : view === 'kaartmaker' ? <KmBeheer s={s} rows={rows ?? []} save={save} setUndo={setUndo} />
-    : view === 'meldingen' ? <Reports s={s} reps={reps} setReps={setReps} rows={rows ?? []} />
-    : view === 'winkels' ? <Shops s={s} />
+    : view === 'meldingen' ? <Reports s={s} reps={reps} setReps={setReps} rows={rows ?? []} edit={name => { setShopQ(name); go('winkels'); }} />
+    : view === 'winkels' ? <Shops s={s} init={shopQ} />
     : view === 'bronnen' ? <Sources runs={runs} warn={warn} rows={rows ?? []} />
     : <Log s={s} />;
 
@@ -297,7 +297,7 @@ type Rep = { id: number; item_id: string; name: string; what: string; note: stri
 const WHAT: Record<string, string> = { dicht: 'Gesloten of bestaat niet meer', tijden: 'Andere tijden', plek: 'Verkeerde plek of adres', afgelast: 'Markt gaat niet door', anders: 'Iets anders' };
 
 /** Meldingen van bezoekers ("Klopt er iets niet?"). Afhandelen = uit de lijst; de correctie zelf doe je bij Winkels of Markten. */
-function Reports({ s, reps, setReps, rows }: { s: Session; reps: Rep[]; setReps: (r: Rep[]) => void; rows: MRow[] }) {
+function Reports({ s, reps, setReps, rows, edit }: { s: Session; reps: Rep[]; setReps: (r: Rep[]) => void; rows: MRow[]; edit: (name: string) => void }) {
   const [sel, setSel] = useState(0), [err, setErr] = useState('');
   const r = reps[Math.min(sel, reps.length - 1)], market = r && rows.find(x => x.id === r.item_id);
   const done = async (also?: Promise<unknown>) => {
@@ -319,8 +319,9 @@ function Reports({ s, reps, setReps, rows }: { s: Session; reps: Rep[]; setReps:
         <p className="adm-sub">{WHAT[r.what]} · gemeld op {new Date(r.created_at).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
       {r.note ? <blockquote className="adm-quote" tabIndex={0}>{r.note}</blockquote> : <p className="muted">Geen toelichting.</p>}
       {err && <p className="bh-err">{err}</p>}
-      <p className="src"><Ic n="info" /><span>{market ? `Corrigeer de markt onder “Markten deze week” of de wachtrij (status nu: ${STATUS[market.status] ?? market.status}).` : 'Corrigeer de winkel onder “Winkels” (zoek op naam), of verberg hem hier als hij echt dicht is.'}</span></p>
+      <p className="src"><Ic n="info" /><span>{market ? `Corrigeer de markt onder “Markten deze week” of de wachtrij (status nu: ${STATUS[market.status] ?? market.status}).` : 'Pas adres, pin of website aan via “Winkel aanpassen” (de melding blijft hier staan), of verberg hem hier als hij echt dicht is.'}</span></p>
       <div className="adm-btns">
+        {!market && <button className="btn" onClick={() => edit(r.name)}>Winkel aanpassen</button>}
         <a className="btn" href={`/kaart/?open=${encodeURIComponent(r.item_id)}`} target="_blank" rel="noopener">Bekijk op de kaart <Ic n="ext" /></a>
         {!market && r.what === 'dicht' && <button className="btn" onClick={hide}>Winkel verbergen en afhandelen</button>}
         <button className="btn primary" onClick={() => done()}><Ic n="check" />Afgehandeld</button>
@@ -516,8 +517,8 @@ function FbHours({ r, onSave }: { r: Row; onSave: (oh: string, today: string) =>
   </div>);
 }
 
-function Shops({ s }: { s: Session }) {
-  const [q, setQ] = useState(''), [rows, setRows] = useState<Row[]>([]), [err, setErr] = useState(''), [sel, setSel] = useState(0), [dead, setDead] = useState<Row[] | null>(null), [fbs, setFbs] = useState<Row[] | null>(null), [which, setWhich] = useState<'' | 'dead' | 'fb'>(''), onlyDead = which !== '', setOnlyDead = (on: boolean) => setWhich(on ? 'dead' : '');
+function Shops({ s, init = '' }: { s: Session; init?: string }) {
+  const [q, setQ] = useState(init), [rows, setRows] = useState<Row[]>([]), [err, setErr] = useState(''), [sel, setSel] = useState(0), [dead, setDead] = useState<Row[] | null>(null), [fbs, setFbs] = useState<Row[] | null>(null), [which, setWhich] = useState<'' | 'dead' | 'fb'>(''), onlyDead = which !== '', setOnlyDead = (on: boolean) => setWhich(on ? 'dead' : '');
   // Winkels waarvan de website al een week echt weg is (domein bestaat niet meer, 404): misschien gestopt.
   // En winkels waarvan de eigen site iets meldt dat een mens moet nakijken (fetch-web-hours + AI-lezer): gestopt, verhuisd, alleen online, ander adres.
   const loadDead = () => api(s, 'places?select=id,status,locked,data&status=eq.actief&or=(data->>siteDead.not.is.null,data->meld->>k.in.(gestopt,verhuisd,online,adres),and(data->siteGuess->>url.not.is.null,data->siteGuess->>nee.is.null))&order=id&limit=1000').then(r => setDead(r)).catch(e => setErr(e.message));
@@ -534,7 +535,7 @@ function Shops({ s }: { s: Session }) {
     catch (e) { setErr((e as Error).message); }
   };
   const setCat = (r: Row, c: Cat) => { const { sub, ...d } = r.data; save(r, { data: c === 'kringloop' ? { ...d, kind: 'kringloop' } : { ...d, kind: 'tweedehands', ...(c === 'tweedehands' ? {} : { sub: c }) }, locked: lock(r, 'kind', 'sub') }); };
-  const [pin, setPin] = useState(''), spot = parseLatLon(pin), [web, setWeb] = useState(''), webOk = /^https?:\/\/[^\s/]+\.[^\s]+$/.test(web.trim()) || /facebook\.com\//i.test(web);
+  const [pin, setPin] = useState(''), spot = parseLatLon(pin), [addr, setAddr] = useState(''), [web, setWeb] = useState(''), webOk = /^https?:\/\/[^\s/]+\.[^\s]+$/.test(web.trim()) || /facebook\.com\//i.test(web);
   const list = which === 'fb' ? fbs ?? [] : which ? dead ?? [] : rows, r = list[sel], site = r?.data.website && (/^https?:/.test(r.data.website) ? r.data.website : `https://${r.data.website}`);
   return (<>
     <section className="adm-q" aria-label="Winkels">
@@ -542,7 +543,7 @@ function Shops({ s }: { s: Session }) {
         {!!dead?.length && <button className={`btn sm${which === 'dead' ? ' primary' : ''}`} onClick={() => { setQ(''); setWhich('dead'); setSel(0); }}>Nakijken ({dead.length})</button>}
         {!!fbs?.length && <button className={`btn sm${which === 'fb' ? ' primary' : ''}`} onClick={() => { setQ(''); setWhich('fb'); setSel(0); }} title="Winkels met alleen Facebook en zonder tijden">Facebook ({fbs.length})</button>}</header>
       {err && <p className="bh-err">{err}</p>}
-      {list.length ? <ul className="adm-list">{list.map((x, i) => <li key={x.id}><button className={`adm-item${i === sel ? ' on' : ''}${x.status === 'verborgen' ? ' off' : ''}`} onClick={() => { setSel(i); setPin(''); setWeb(''); }}>
+      {list.length ? <ul className="adm-list">{list.map((x, i) => <li key={x.id}><button className={`adm-item${i === sel ? ' on' : ''}${x.status === 'verborgen' ? ' off' : ''}`} onClick={() => { setSel(i); setPin(''); setWeb(''); setAddr(''); }}>
         <span className={`tile c-${catOfData(x.data)}`}><Ic n={CAT[catOfData(x.data)][2]} /></span>
         <span><b>{x.data.name}</b><span>{x.data.addr ?? x.data.place}</span>{x.status === 'verborgen' ? <span className="bh-st cancel">{x.data.gone ? 'Niet meer in de bron' : 'Verborgen'}</span> : x.data.siteGuess && !x.data.siteGuess.nee ? <span className="bh-st org">Website gevonden?</span> : x.data.siteDead ? <span className="bh-st unconf">Website weg</span> : MELD[x.data.meld?.k] && <span className="bh-st unconf">{MELD[x.data.meld.k][0]}</span>}</span><time>{x.data.place}</time></button></li>)}</ul>
         : <p className="adm-empty">{onlyDead ? 'Alles bekeken.' : q.trim().length < 2 ? 'Typ minstens twee letters.' : 'Niets gevonden.'}</p>}
@@ -563,6 +564,11 @@ function Shops({ s }: { s: Session }) {
         <label>Website wijzigen<input className="input" value={web} onChange={e => setWeb(e.target.value)} placeholder="https://… of een Facebook-link" /></label>
         {web.trim() && !webOk && <p className="bh-err">Begin met https://</p>}
         {(webOk || (!web.trim() && r.data.website)) && <button className="btn sm">{web.trim() ? (/facebook\.com/i.test(web) ? 'Facebookpagina zetten (website eraf)' : 'Website opslaan') : 'Website weghalen'}</button>}
+      </form>
+      {/* Verhuisd: nieuw adres ("Straat 1, 1234 AB Plaats"); de pin verplaats je eronder apart. */}
+      <form className="adm-edit" onSubmit={e => { e.preventDefault(); const v = addr.trim(); if (v) save(r, { data: { ...r.data, addr: v }, locked: lock(r, 'addr') }).then(() => setAddr('')); }}>
+        <label>Adres wijzigen<input className="input" value={addr} onChange={e => setAddr(e.target.value)} placeholder={r.data.addr ?? 'Straat 1, 1234 AB Plaats'} /></label>
+        {addr.trim() && <button className="btn sm">Adres opslaan</button>}
       </form>
       <form className="adm-edit" onSubmit={e => { e.preventDefault(); if (spot) save(r, { data: { ...r.data, ...spot }, locked: lock(r, 'lat', 'lon') }).then(() => setPin('')); }}>
         <label>Pin verplaatsen<input className="input" value={pin} onChange={e => setPin(e.target.value)} placeholder={PIN_HINT} /></label>
