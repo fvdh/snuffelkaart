@@ -1,0 +1,54 @@
+---
+// "Rommelmarkt vandaag/dit weekend Gelderland" (7 dec): markten van vandaag en komend weekend in één provincie. Net als
+// /rommelmarkt-dit-weekend/ elke nacht opnieuw gebouwd, dus "vandaag" en "dit weekend" kloppen zonder script in de browser.
+// Leeg weekend: de eerstvolgende markten in de provincie. Noindex alleen als er helemaal niets in de agenda staat (weekendPages).
+import Tekst from '../../layouts/Tekst.astro';
+import ItemRow from '../../components/ItemRow.astro';
+import { weekendPages } from '../../lib/seo';
+import { dLong } from '../../lib/model';
+import { ix, markets, from, prov, SITE } from '../../lib/sitedata';
+
+export function getStaticPaths() {
+  const all = weekendPages(markets, prov, from);
+  return all.map(g => ({ params: { provincie: g.pr.slug }, props: { g, all } }));
+}
+const { g, all } = Astro.props as { g: ReturnType<typeof weekendPages>[number]; all: ReturnType<typeof weekendPages> };
+const { pr, sat, sun, today, weekend, next } = g;
+const lc = (d: string) => dLong(d).toLowerCase(), n = (k: number) => `${k} ${k === 1 ? 'markt' : 'markten'}`;
+const inWeekend = from === sat || from === sun;
+// Dagen om te tonen: vandaag (als dat geen weekenddag is en er iets is), dan zaterdag en zondag. Zondag gebouwd = zaterdag is voorbij.
+const days = [...(!inWeekend && today.length ? [from] : []), ...[sat, sun].filter(d => d >= from)].map(d => ({ d, ms: d === from && !inWeekend ? today : weekend.filter(m => m.date === d) }));
+const title = `Rommelmarkt vandaag en dit weekend in ${pr.name}`;
+const nu = `Vandaag (${lc(from)}) ${today.length ? `${today.length === 1 ? 'is' : 'zijn'} er ${n(today.length)}` : 'staat er geen markt in de agenda'}`;
+const wk = inWeekend && from === sun ? '' : ` Dit weekend (${[sat, sun].filter(d => d >= from).map(lc).join(' en ')}) ${weekend.length ? `${weekend.length === 1 ? 'is' : 'zijn'} er ${n(weekend.length)}` : 'staat er geen markt in de agenda'}.`;
+const description = `Rommelmarkten, vlooienmarkten en kofferbakmarkten in ${pr.name}. ${nu}.${wk} Met tijden, entree en of ze doorgaan.`;
+const shown = [...days.flatMap(x => x.ms), ...next];
+const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, itemListElement: shown.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + ix.url(m.id), name: m.name })) };
+const others = all.filter(x => x.pr !== pr);
+---
+<Tekst title={title} description={description} wide mail>
+  {g.thin && <meta name="robots" content="noindex, follow" slot="head" />}
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(ld)} />
+  <p class="tp-crumbs"><a href="/">Snuffelkaart</a> › <a href="/rommelmarkt-dit-weekend/">Dit weekend</a> › {pr.name}</p>
+  <h1>Rommelmarkten vandaag en dit weekend in {pr.name}</h1>
+  <p class="lede">{nu}.{wk} Met tijden, entree en of ze doorgaan; we lopen de agenda's elke nacht na.</p>
+  {days.filter(x => x.ms.length).map(x => <section>
+    <h2>{dLong(x.d)}{x.d === from ? ' (vandaag)' : ''} <span style="color:var(--fg-3);font-weight:500">{x.ms.length}</span></h2>
+    <ul class="rows">{x.ms.map(m => <ItemRow it={m} />)}</ul>
+  </section>)}
+  {next.length > 0 && <section>
+    <h2>De eerstvolgende markten in {pr.name}</h2>
+    <ul class="rows">{next.map(m => <ItemRow it={m} />)}</ul>
+  </section>}
+  {g.thin && <p>Er staan in {pr.name} op dit moment geen markten in onze agenda. Kijk bij <a href="/rommelmarkt-dit-weekend/">alle markten dit weekend</a>, of op de kaart: die toont ook markten net over de grens.</p>}
+  <div class="tp-cta"><b>Combineer met kringlopen</b><p>Op de kaart zie je welke kringlopen er open zijn, dicht bij de markt. <a href={`/kringloop-open-op-zondag/${pr.slug}/`}>Welke kringlopen in {pr.name} zijn op zondag open?</a></p><a class="btn primary" href="/kaart/">Open de kaart</a></div>
+  <section>
+    <h2>Meer in {pr.name}</h2>
+    <p><a href={`/provincie/${pr.slug}/`}>Alle markten en kringlopen in {pr.name}</a>, ook de komende maanden.</p>
+  </section>
+  <section>
+    <h2>Dit weekend in andere provincies</h2>
+    <ul class="tp-links">{others.map(x => <li><a href={`/rommelmarkt-dit-weekend/${x.pr.slug}/`}>{x.pr.name}</a> <span style="color:var(--fg-3)">{x.weekend.length}</span></li>)}</ul>
+    <p><a href="/rommelmarkt-dit-weekend/">Heel Nederland</a></p>
+  </section>
+</Tekst>

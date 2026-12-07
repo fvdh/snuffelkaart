@@ -41,8 +41,8 @@ const list = (xs: string[]) => xs.join(', ').replace(/, ([^,]*)$/, ' en $1');
     <p class="pl-what"><span class="pl-shape" aria-hidden="true"></span>{kring.length} kringlopen en {shops.length - kring.length} andere tweedehandswinkels in {cities.length} plaatsen</p>
     <div class="pl-door">
       {top.length > 0 && <p class="pl-week pl-wk"><b>De meeste kringlopen:</b> {list(top.slice(0, 5).map(c => `${c.name} (${nK(c)})`))}</p>}
-      <p class="pl-week pl-wk"><b>Op zondag open:</b> {sunOpen.length ? <>{`${sunOpen.length} ${sunOpen.length === 1 ? 'winkel' : 'winkels'}. `}<a href={`/kringloop-open-op-zondag/#${p.slug}`}>Welke?</a></> : 'geen winkel waarvan we de tijden kennen.'}</p>
-      <p class="pl-week pl-wk"><b>Markten:</b> {ms.length ? `${ms.length} de komende maanden, de eerstvolgende hieronder.` : 'geen in onze agenda de komende weken.'}</p>
+      <p class="pl-week pl-wk"><b>Op zondag open:</b> {sunOpen.length ? <>{`${sunOpen.length} ${sunOpen.length === 1 ? 'winkel' : 'winkels'}. `}<a href={`/kringloop-open-op-zondag/${p.slug}/`}>Welke?</a></> : 'geen winkel waarvan we de tijden kennen.'}</p>
+      <p class="pl-week pl-wk"><b>Markten:</b> {ms.length ? <>{`${ms.length} de komende maanden, de eerstvolgende hieronder. `}<a href={`/rommelmarkt-dit-weekend/${p.slug}/`}>Vandaag en dit weekend</a></> : 'geen in onze agenda de komende weken.'}</p>
     </div>
     <div class="pl-acts"><a class="btn primary" href={kaart}><svg class="i" aria-hidden="true"><use href="#i-map" /></svg>Bekijk op de kaart</a></div>
   </div>

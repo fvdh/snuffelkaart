@@ -1,7 +1,8 @@
 // Statische pagina's voor zoekmachines (§3.1, ontwerp §08): per plaats, per winkel en per markt, elke nacht opnieuw gebouwd
 // uit dezelfde kaartdata als de app. Hier alleen de logica (adressen, wie een pagina krijgt, tijden per week); de opmaak staat in src/pages.
 import type { Place, Market } from './model';
-import { km, addDays, dayStart, DAYS_LONG, MON_LONG, hm, cap, catOf } from './model';
+import { DAY_CATS } from './plan';
+import { km, addDays, dayStart, weekendOf, DAYS_LONG, MON_LONG, hm, cap, catOf } from './model';
 
 export const slugify = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** Bestaande adressen in de root; een plaats met zo'n naam krijgt "-plaats" erachter. */
@@ -146,6 +147,27 @@ export const monthPages = (markets: Market[], from: string) => MON_LONG.map((nam
 export const PROVINCES = [['Groningen', 'Groningen'], ['Fryslân', 'Friesland'], ['Drenthe', 'Drenthe'], ['Overijssel', 'Overijssel'], ['Flevoland', 'Flevoland'], ['Gelderland', 'Gelderland'],
   ['Utrecht', 'Utrecht'], ['Noord-Holland', 'Noord-Holland'], ['Zuid-Holland', 'Zuid-Holland'], ['Zeeland', 'Zeeland'], ['Noord-Brabant', 'Noord-Brabant'], ['Limburg', 'Limburg']]
   .map(([pdok, name]) => ({ pdok, name, slug: slugify(name) }));
+
+/** Zondagtijden in een gewone week (feestdagen tellen niet mee); tijdelijk dicht = geen. */
+export const sundayIv = (p: Place, from: string, holidays: string[] = []) => (p.dicht ? [] : weekIntervals(p.h, from, holidays)?.find(d => d.wd === 0)?.iv ?? []);
+/** Winkels (met een plaats) die in een gewone week op zondag open zijn: /kringloop-open-op-zondag/. */
+export const sundayOpen = (places: Place[], from: string, holidays: string[] = []) => places.filter(p => DAY_CATS.includes(catOf(p)) && p.place && sundayIv(p, from, holidays).length);
+/** Zondag open per provincie (/kringloop-open-op-zondag/gelderland/), kringlopen eerst, dan plaats en naam. `open` = sundayOpen(…).
+ *  Minder dan drie winkels = dun: wel de pagina, niet in Google en niet in de sitemap (zoals monthPages). */
+export const sundayPages = (open: Place[], prov: Record<string, string>) => PROVINCES.map(pr => {
+  const xs = open.filter(p => p.place && prov[p.place] === pr.pdok).sort((a, b) => (catOf(a) === 'kringloop' ? 0 : 1) - (catOf(b) === 'kringloop' ? 0 : 1) || a.place!.localeCompare(b.place!, 'nl') || a.name.localeCompare(b.name, 'nl'));
+  return { pr, xs, thin: xs.length < 3 };
+});
+/** Markten per provincie voor /rommelmarkt-dit-weekend/gelderland/: vandaag, komend weekend en, is dat weekend leeg, de eerstvolgende `n`
+ *  (zodat de pagina nooit leeg is). Dun alleen als er in de provincie helemaal geen markt meer in de agenda staat. `markets` begint al bij vandaag. */
+export const weekendPages = (markets: Market[], prov: Record<string, string>, from: string, n = 10) => {
+  const [sat, sun] = weekendOf(dayStart(from));
+  return PROVINCES.map(pr => {
+    const ms = markets.filter(m => m.date >= from && prov[m.place] === pr.pdok).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start || a.name.localeCompare(b.name));
+    const weekend = ms.filter(m => m.date === sat || m.date === sun);
+    return { pr, sat, sun, today: ms.filter(m => m.date === from), weekend, next: weekend.length ? [] : ms.filter(m => m.date > sun).slice(0, n), thin: !ms.length };
+  });
+};
 /** Soorten markt met een eigen pagina; welke soorten uit de agenda's erbij horen. */
 export const MARKET_KINDS = [
   { slug: 'vlooienmarkten', title: 'Vlooienmarkten', one: 'vlooienmarkt', kinds: ['Vlooienmarkt', 'Curiosa', 'Verzamelbeurs', 'Platenbeurs'] },
