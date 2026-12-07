@@ -565,10 +565,17 @@ function Shops({ s, init = '' }: { s: Session; init?: string }) {
         {web.trim() && !webOk && <p className="bh-err">Begin met https://</p>}
         {(webOk || (!web.trim() && r.data.website)) && <button className="btn sm">{web.trim() ? (/facebook\.com/i.test(web) ? 'Facebookpagina zetten (website eraf)' : 'Website opslaan') : 'Website weghalen'}</button>}
       </form>
-      {/* Verhuisd: nieuw adres ("Straat 1, 1234 AB Plaats"); de pin verplaats je eronder apart. */}
-      <form className="adm-edit" onSubmit={e => { e.preventDefault(); const v = addr.trim(); if (v) save(r, { data: { ...r.data, addr: v }, locked: lock(r, 'addr') }).then(() => setAddr('')); }}>
-        <label>Adres wijzigen<input className="input" value={addr} onChange={e => setAddr(e.target.value)} placeholder={r.data.addr ?? 'Straat 1, 1234 AB Plaats'} /></label>
-        {addr.trim() && <button className="btn sm">Adres opslaan</button>}
+      {/* Verhuisd: nieuw adres; de pin gaat mee naar dat adres (PDOK, net als de Kaartmaker). Niet gevonden = alleen het adres, pin zet je eronder zelf. */}
+      <form className="adm-edit" onSubmit={async e => { e.preventDefault(); const v = addr.trim(); if (!v) return;
+        const u = `https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?${new URLSearchParams({ q: v, fq: 'type:adres', rows: '1', fl: 'weergavenaam,centroide_ll' })}`;
+        // PDOK geeft altijd een "beste gok": alleen een pin als straat + huisnummer precies kloppen.
+        const kern = (s: string) => s.split(',')[0].toLowerCase().replace(/\s+/g, '');
+        const m = await fetch(u).then(x => x.json()).then(j => { const d = j.response?.docs?.[0]; return d && kern(d.weergavenaam) === kern(v) ? /POINT\(([\d.]+) ([\d.]+)\)/.exec(d.centroide_ll) : null; }).catch(() => null);
+        const ll = m ? { lat: +(+m[2]).toFixed(5), lon: +(+m[1]).toFixed(5) } : {};
+        await save(r, { data: { ...r.data, addr: v, ...ll }, locked: lock(r, 'addr', ...(m ? ['lat', 'lon'] : [])) }); setAddr('');
+        if (!m) setErr('Adres opgeslagen, maar de plek niet gevonden. Verplaats de pin hieronder zelf.'); }}>
+        <label>Adres wijzigen <span className="muted">(de pin gaat mee)</span><input className="input" value={addr} onChange={e => { setAddr(e.target.value); setErr(''); }} placeholder={r.data.addr ?? 'Straat 1, 1234 AB Plaats'} /></label>
+        {addr.trim() && <button className="btn sm">Adres opslaan en pin verplaatsen</button>}
       </form>
       <form className="adm-edit" onSubmit={e => { e.preventDefault(); if (spot) save(r, { data: { ...r.data, ...spot }, locked: lock(r, 'lat', 'lon') }).then(() => setPin('')); }}>
         <label>Pin verplaatsen<input className="input" value={pin} onChange={e => setPin(e.target.value)} placeholder={PIN_HINT} /></label>
