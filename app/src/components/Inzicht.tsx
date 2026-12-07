@@ -61,7 +61,15 @@ function visits(ev: E[]): Visit[] {
     if (x[2] === 'binnen') { v.src = x[3]; v.land ||= x[4]; }
     if (x[2] === 'pv' && !v.land) v.land = x[4];
   }
-  return [...m.values()].map(v => ({ ...v, src: v.src || 'onbekend' }));
+  return golf([...m.values()].map(v => ({ ...v, src: v.src || 'onbekend' })));
+}
+/** Golf: 3+ "directe" bezoeken op dezelfde pagina binnen 2 minuten die niets doen en de pagina niet 10 s openhouden.
+ *  Eind nov–dec 2026 ruim een derde van alle directe bezoeken (7 in 100 s op één winkel): robots met een echte browser
+ *  (AI-zoekers) of een link in een groepsapp. Apart zetten, zodat "direct" weer echte mensen zijn. */
+function golf(vs: Visit[]): Visit[] {
+  const stil = (v: Visit) => v.src === 'direct' && v.ev.every(x => x[2] === 'pv' || x[2] === 'binnen') && v.ev.filter(x => x[2] === 'pv').length <= 1;
+  const c = vs.filter(stil);
+  return vs.map(v => stil(v) && c.filter(o => o.land === v.land && Math.abs(o.first - v.first) <= 120).length >= 3 ? { ...v, src: 'golf' } : v);
 }
 const landKind = (p: string) => p === '/' ? 'home' : p.startsWith('/kaart') ? 'kaart' : p.startsWith('/winkel/') ? 'winkelpagina' : p.startsWith('/markt/') ? 'marktpagina'
   : p.startsWith('/organisator/') ? 'organisator' : p.startsWith('/provincie/') ? 'provinciepagina' : /^\/(rommel|vlooien|kofferbak|overdekte|markten)/.test(p) ? 'marktlijst' : p === '/aanmelden' ? 'aanmelden' : /^\/[a-z-]+\/?$/.test(p) ? 'stadspagina' : p;
