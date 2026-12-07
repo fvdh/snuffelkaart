@@ -144,7 +144,7 @@ Licenties per databron staan in `LICENTIES.md`; dit gaat over de verantwoordelij
 
 ### Eerstvolgende controles
 - Nachtelijke verversing 31 okt: dubbelen weg, entree bij Don Events/IJ-Hallen, filtertelling in `tellers`.
-- Over 1–2 weken Search Console: welke pagina's opgenomen, op welke zoektermen, 404's van voorbije markten (zo ja: doorsturen naar de stadspagina).
+- Over 1–2 weken Search Console: welke pagina's opgenomen, op welke zoektermen, 404's van voorbije markten. Voorbije reeksen sturen sinds 7 dec een jaar lang door naar de plaatspagina (`public/data/markt-reeksen.json`, bijgehouden door `markt-redirects.txt.ts`); oude datumadressen van voorbije markten (van vóór 9 nov) nog niet.
 - Dashboard na een week: regio's met veel kijkers en weinig markten.
 
 ### Data
