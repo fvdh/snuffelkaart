@@ -184,7 +184,7 @@ export function ListView({ c, inView, list, total, limit, more, counts, nPlaces 
           {f.q && <p className="src"><Ic n="info" /><span>Mis je een kringloop of markt? <a href="mailto:info@freekvanderhorst.com?subject=Plek%20voor%20Snuffelkaart">Mail hem door</a>, dan zetten we hem erop.</span></p>}</div>}
       {total > limit && <button className="more" onClick={more}>Toon meer, iets verder weg</button>}
       <nav className="src seo-nav" aria-label="Kringlopen per plaats"><span>Kringlopen in {BIG.map(([n, s], i) => <span key={s}>{i ? ' · ' : ''}<a href={`/${s}/`}>{n}</a></span>)} · <a href="/plaatsen/">alle plaatsen</a>. <a href="/rommelmarkt-dit-weekend/">Rommelmarkten dit weekend</a> · <a href="/markten/">alle rommelmarkten en vlooienmarkten</a>.</span></nav>
-      <p className="src" style={{ marginTop: 18 }}><Ic n="info" /><span>{nPlaces} winkels uit © OpenStreetMap-bijdragers en © Overture Maps Foundation, heel Nederland. De winkelgegevens zijn vrij te gebruiken onder de <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a> (<a href="/data/places.json">download</a>). Markten uit de eigen agenda van organisatoren; bij elke markt staat welke. <a href="/plaatsen/">Alle plaatsen</a> · <a href="/hoe-we-controleren">Hoe we controleren</a> · <a href="/privacy">Privacy</a> · <a href="/voorwaarden">Voorwaarden</a> · <a href="/colofon">Colofon</a></span></p>
+      <p className="src" style={{ marginTop: 18 }}><Ic n="info" /><span>{nPlaces} winkels uit © OpenStreetMap-bijdragers en © Overture Maps Foundation, heel Nederland. De winkelgegevens zijn vrij te gebruiken onder de <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a> (<a href="/data/places.json">download</a>). Markten uit de eigen agenda van organisatoren; bij elke markt staat welke. <a href="/plaatsen/">Alle plaatsen</a> · <a href="/hoe-we-controleren/">Hoe we controleren</a> · <a href="/privacy/">Privacy</a> · <a href="/voorwaarden/">Voorwaarden</a> · <a href="/colofon/">Colofon</a></span></p>
     </div>
   </>);
 }
@@ -628,7 +628,7 @@ export function MeView({ c, items, showFavs, login, logout, download, remove }: 
         {!sure && <button className="link danger me-del" onClick={() => setSure(true)}>Account verwijderen</button>}</div>}
       {sure && <div className="unknown-box"><p><b>Account echt verwijderen?</b> Je e-mailadres, je favorieten in je account en je schermnaam gaan weg. Wat op dit apparaat bewaard is, blijft hier staan.</p>
         <div className="btns"><button className="btn sm" style={{ background: 'var(--bad)', borderColor: 'var(--bad)', color: 'oklch(0.99 0 0)' }} onClick={() => remove().finally(() => setSure(false))}>Verwijderen</button><button className="btn sm" onClick={() => setSure(false)}>Toch niet</button></div></div>}
-      <nav aria-label="Over Snuffelkaart"><a href="mailto:info@freekvanderhorst.com?subject=Plek%20voor%20Snuffelkaart">Mis je een plek?</a><a href="/hoe-we-controleren">Hoe we controleren</a><a href="/privacy">Privacy</a><a href="/voorwaarden">Voorwaarden</a><a href="/colofon">Colofon en contact</a></nav>
+      <nav aria-label="Over Snuffelkaart"><a href="mailto:info@freekvanderhorst.com?subject=Plek%20voor%20Snuffelkaart">Mis je een plek?</a><a href="/hoe-we-controleren/">Hoe we controleren</a><a href="/privacy/">Privacy</a><a href="/voorwaarden/">Voorwaarden</a><a href="/colofon/">Colofon en contact</a></nav>
     </footer>
   </div>);
 }
@@ -656,7 +656,7 @@ export function LoginView({ c, send, done }: { c: Ctx; send: (email: string) => 
       <div className="field"><label htmlFor="login-mail">E-mailadres</label><input className="input" id="login-mail" type="email" autoComplete="email" placeholder="naam@voorbeeld.nl" required value={email} onChange={e => setEmail(e.target.value)} /></div>
       {err && <p className="issue bad" role="alert"><Ic n="alert" /><span>{err}</span></p>}
       <button className="btn primary block" disabled={busy}>{busy ? 'Versturen…' : 'Stuur inloglink'}</button>
-      <p className="prose-s" style={{ fontSize: '.8125rem', color: 'var(--fg-3)' }}>We gebruiken je e-mailadres alleen om in te loggen. Je kunt je account altijd verwijderen, met al je gegevens. <a href="/privacy">Privacy</a></p>
+      <p className="prose-s" style={{ fontSize: '.8125rem', color: 'var(--fg-3)' }}>We gebruiken je e-mailadres alleen om in te loggen. Je kunt je account altijd verwijderen, met al je gegevens. <a href="/privacy/">Privacy</a></p>
     </form>
   </>);
 }

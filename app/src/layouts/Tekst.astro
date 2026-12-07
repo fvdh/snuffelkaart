@@ -67,7 +67,7 @@ const canonical = SITE + Astro.url.pathname;
       <div class="tp-top"><a class="tp-brand" href="/"><span class="tp-mark"><svg class="i" aria-hidden="true"><use href="#i-tag" /></svg></span>Snuffelkaart</a><a class="tp-back" href="/kaart/">Naar de kaart</a></div>
       <slot />
       {mail && <WeekMail plek={mail === true ? null : mail} />}
-      <footer class="tp-foot"><a href="/plaatsen/">Alle plaatsen</a><a href="/hoe-we-controleren">Hoe we controleren</a><a href="/privacy">Privacy</a><a href="/voorwaarden">Voorwaarden</a><a href="/colofon">Colofon</a><a href="/data/places.json">Open data (ODbL)</a></footer>
+      <footer class="tp-foot"><a href="/plaatsen/">Alle plaatsen</a><a href="/hoe-we-controleren/">Hoe we controleren</a><a href="/privacy/">Privacy</a><a href="/voorwaarden/">Voorwaarden</a><a href="/colofon/">Colofon</a><a href="/data/places.json">Open data (ODbL)</a></footer>
     </main>
     {/* Links naar andere sites (organisator, winkel, OSM) in een nieuw tabblad, zodat je Snuffelkaart niet kwijtraakt. Route en bellen niet. */}
     <script is:inline>document.querySelectorAll('a[href^="http"]').forEach(a => { if (a.host !== location.host && !/google\.com\/maps/.test(a.href)) { a.target = '_blank'; a.rel = `${a.rel} noopener`.trim(); } });</script>

@@ -71,7 +71,7 @@ export function ReviewsSection({ p, b }: { p: Place; b: Bij }) {
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
       <button className="btn sm" onClick={() => b.go('review', p.id)}><Ic n="star" />{mine ? 'Pas je review aan' : 'Schrijf een review'}</button>
       <button className="btn sm ghost" onClick={() => b.go('photo', p.id)}><Ic n="cam" />Foto toevoegen</button></div>
-    <p className="src"><Ic n="shield" /><span>Reviews en foto's komen online na controle op spam, nepreviews en persoonsgegevens. We verbergen geen negatieve reviews en belonen niemand voor een review. <a href="/hoe-we-controleren#reviews" style={{ color: 'inherit', fontWeight: 500 }}>Hoe we controleren</a></span></p>
+    <p className="src"><Ic n="shield" /><span>Reviews en foto's komen online na controle op spam, nepreviews en persoonsgegevens. We verbergen geen negatieve reviews en belonen niemand voor een review. <a href="/hoe-we-controleren/#reviews" style={{ color: 'inherit', fontWeight: 500 }}>Hoe we controleren</a></span></p>
   </section>);
 }
 
@@ -123,7 +123,7 @@ export function PhotoView({ p, b, back }: { p: Place; b: Bij; back: () => void }
       {picks.length > 0 && <div className="thumbs">{picks.map((x, i) => <div key={x.url} style={{ backgroundImage: `url(${x.url})`, backgroundSize: 'cover', backgroundPosition: 'center' }}><small>{x.state === 'bezig' ? 'verkleinen…' : x.state}</small>
         {x.state !== 'verstuurd' && <button type="button" className="heart" style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 8 }} aria-label="Foto weghalen" onClick={() => setPicks(ps => ps.filter((_, j) => j !== i))}><Ic n="x" /></button>}</div>)}</div>}
       <div className="banner"><Ic n="shield" /><span>We verkleinen je foto's en <b>halen de locatiegegevens eruit</b> voordat ze worden verstuurd. Zet liever geen herkenbare mensen op de foto.</span></div>
-      <label className="checkline"><input type="checkbox" checked={own} onChange={e => setOwn(e.target.checked)} /><span>Ik heb deze foto's zelf gemaakt, en Snuffelkaart mag ze tonen (zie de <a href="/voorwaarden#bijdragen" target="_blank">voorwaarden</a>).</span></label>
+      <label className="checkline"><input type="checkbox" checked={own} onChange={e => setOwn(e.target.checked)} /><span>Ik heb deze foto's zelf gemaakt, en Snuffelkaart mag ze tonen (zie de <a href="/voorwaarden/#bijdragen" target="_blank">voorwaarden</a>).</span></label>
       {s.nameField}{s.error}
       <button className="btn primary block" disabled={!n || !own || s.busy} onClick={() => { const f = document.getElementById('bij-naam') as HTMLInputElement | null; if (f && !f.reportValidity()) return; send(); }}>{s.busy ? 'Versturen…' : n ? `Stuur ${n === 1 ? 'de foto' : `${n} foto's`} in` : "Kies eerst een foto"}</button>
       <p style={{ fontSize: '.8125rem', color: 'var(--fg-3)' }}>Foto's zijn zichtbaar na goedkeuring. Maximaal 10 per dag.</p>
