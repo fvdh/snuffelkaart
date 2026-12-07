@@ -50,6 +50,8 @@
 .pl-dates .st-unconf { color: var(--warn-ink) } .pl-dates .st-cancel { color: var(--bad-ink); text-decoration: none }
 .tp .pl-places { line-height: 2.1; margin: 0 } .tp .pl-places a { margin-right: 6px; white-space: nowrap } .pl-places small { color: var(--fg-3); font-size: .8125rem; margin-right: 12px }
 .pl-more { font-weight: 650 }
+.tp .r-meta .st-i.open { color: var(--open-ink) }
+.tp .pl-links { margin: 10px 0 0; display: grid; gap: 6px }
 .tp .pl-owner { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between }
 
 @media (max-width: 720px) {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { slugify, siteIndex, weekHours, near, marketSeries, fmtTel, splitAddr, niceVenue, seriesName } from './seo';
+import { slugify, siteIndex, weekHours, near, marketSeries, fmtTel, splitAddr, niceVenue, seriesName, thin, genericName } from './seo';
 import type { Place, Market } from './model';
 
 const P = (id: string, name: string, place: string | null, lat = 52, lon = 5) => ({ id, t: 'k', kind: 'kringloop', name, place, lat, lon, h: null } as unknown as Place);
@@ -58,4 +58,24 @@ test("seriesName haalt de datum uit de marktnaam", () => {
   expect(seriesName("Rommelmarkt 2027")).toBe("Rommelmarkt");
   expect(seriesName("Vlooienmarkt Zwolle")).toBe("Vlooienmarkt Zwolle");
   expect(seriesName("Markt 40-45")).toBe("Markt 40-45");
+});
+
+test('dun: geen tijden, website, telefoon én Facebook (elke bron), of sloop/pandjeshuis', () => {
+  const W = (x: object) => ({ ...P('osm-n1', 'Het Goed', 'Ede'), ...x } as Place);
+  expect(thin(W({ src: 'overture' }))).toBe(true);
+  expect(thin(W({ src: 'osm' }))).toBe(true);
+  expect(thin(W({ src: 'overture', website: 'hetgoed.nl' }))).toBe(false);
+  expect(thin(W({ src: 'osm', phone: '0318 123456' }))).toBe(false);
+  expect(thin(W({ src: 'overture', fb: 'hetgoed' }))).toBe(false);
+  expect(thin(W({ src: 'osm', h: [[[600, 1020]]] }))).toBe(false);
+  expect(thin(W({ kind: 'tweedehands', sub: 'pandjeshuis', website: 'x.nl' }))).toBe(true);
+});
+
+test('generieke naam: plaats erbij in de kop', () => {
+  expect(genericName('Kringloop', 'Zwartewaal')).toBe(true);
+  expect(genericName("'t Winkeltje", 'Ede')).toBe(true);
+  expect(genericName('Kringloop Zwartewaal', 'Zwartewaal')).toBe(false);
+  expect(genericName('Kringloop Zuid', 'Ede')).toBe(false);
+  expect(genericName('Het Goed', 'Ede')).toBe(false);
+  expect(genericName('Kringloop', null)).toBe(false);
 });

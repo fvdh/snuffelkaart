@@ -122,11 +122,18 @@ export function splitAddr(addr?: string | null, place?: string | null) {
   return { street: street || null, pc: pc ? `${pc[1]} ${pc[2].toUpperCase()}` : null, town: (pc ? rest.slice(pc.index + pc[0].length).trim() : rest.trim()) || place || null };
 }
 
-/** Dunne winkelpagina's houden we uit Google (wel op de kaart): ongecontroleerd uit Overture zonder tijden, website of telefoon,
- *  en sloop of pandjeshuis. Zulke pagina's zeggen weinig meer dan "misschien bestaat hij niet meer". */
 /** Dunne plaatspagina: minder dan twee winkels of markten die meer zeggen dan "bestaat misschien niet meer". Niet in Google, niet in de sitemap. */
 export const cityThin = (c: City, markets: Market[], today: string) => c.shops.filter(p => !thin(p)).length + near(c, markets, today, 15, 10).length < 2;
-export const thin = (p: Place) => (p.src === 'overture' && !p.h && !p.website && !p.phone) || ['schroot', 'pandjeshuis'].includes(catOf(p));
+/** Dunne winkelpagina's houden we uit Google (wel op de kaart): uit welke bron ook, zonder tijden, website, telefoon én Facebook,
+ *  en sloop of pandjeshuis. Zulke pagina's zeggen weinig meer dan "misschien bestaat hij niet meer". Niet strenger: ruim een derde
+ *  van de zoekbezoekers (dec 2026) landt op winkels zónder tijden maar mét website of telefoon. */
+export const thin = (p: Place) => (!p.h && !p.website && !p.phone && !p.fb) || ['schroot', 'pandjeshuis'].includes(catOf(p));
+/** Naam die niets zegt zonder plaats ("Kringloop", "De Kringloopwinkel"): dan zetten we de plaats erachter in de kop. */
+const GENERIC = new Set(['de', 'het', "'t", 'kringloop', 'kringloopwinkel', 'kringloopcentrum', 'kringloopwarenhuis', 'kringloopshop', 'kringwinkel', 'winkel', 'winkeltje', 'stichting', 'tweedehands', 'tweedehandswinkel', 'rommelmarkt', 'weggeefwinkel', 'second', 'hand', 'vintage', 'store']);
+export const genericName = (name: string, place?: string | null) => {
+  const w = name.toLowerCase().replace(/[’]/g, "'").split(/\s+/);
+  return !!place && !name.toLowerCase().includes(place.toLowerCase()) && w.length <= 2 && w.every(x => GENERIC.has(x));
+};
 /** Markten per maand (/markten/december/): vaste adressen voor "rommelmarkt december", steeds de eerstvolgende december.
  *  Minder dan drie markten = dun: wel de pagina, niet in Google. `markets` begint al bij vandaag. */
 export const monthPages = (markets: Market[], from: string) => MON_LONG.map((name, i) => {
