@@ -14,7 +14,7 @@ const redirects = {
     'astro:build:done': /** @param {{ dir: URL }} p */ ({ dir }) => {
       const gen = new URL('markt-redirects.txt', dir), out = new URL('_redirects', dir);
       if (!fs.existsSync(gen)) return;
-      fs.appendFileSync(out, `\n# Markten: oude adressen per datum → pagina van de reeks (gegenereerd)\n${fs.readFileSync(gen, 'utf8')}`);
+      fs.appendFileSync(out, `\n# Markten: oude adressen per datum → pagina van de reeks; voorbije reeksen → plaatspagina (gegenereerd)\n${fs.readFileSync(gen, 'utf8')}`);
       fs.unlinkSync(gen);
       const n = fs.readFileSync(out, 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('#')).length;
       if (n > 1900) throw new Error(`_redirects heeft ${n} regels; Cloudflare staat er ±2000 toe`);
