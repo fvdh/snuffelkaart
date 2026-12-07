@@ -5,15 +5,16 @@ import { dShort, hm } from '../lib/model';
 import { CAT, catCls, kindIcon, kindLabel } from './ui';
 import { catOf } from '../lib/model';
 import { ix } from '../lib/sitedata';
-interface Props { it: Item; note?: string }
-const { it, note } = Astro.props;
+// live: de tijden van de komende dagen mee, zodat PlekDock er "nu open" of "opent om 10:00" van maakt (de pagina is statisch).
+interface Props { it: Item; note?: string; live?: boolean }
+const { it, note, live } = Astro.props;
 const unsure = it.t === 'm' ? it.status === 'unconf' : !it.h, cancel = it.t === 'm' && it.status === 'cancel';
 const line = it.t === 'm'
   ? `${dShort(it.date)}${it.timeKnown === false ? '' : ` · ${hm(it.start)}${it.end ? `–${hm(it.end)}` : ''}`}${cancel ? ' · afgelast' : it.status === 'unconf' ? ' · nog niet bevestigd' : ''}`
   : `${CAT[catOf(it)][0]}${it.h ? '' : it.dicht ? ' · tijdelijk gesloten' : it.afspraak ? ' · op afspraak' : it.meld?.k === 'onregelmatig' ? ' · niet elke week open' : ' · tijden onbekend'}`;
 const meta = note ?? (it.t === 'm' ? (it.venue ? `${it.venue}, ${it.place}` : it.place) : (it.addr ?? it.place ?? ''));
 ---
-<li class="rowli" data-id={it.id}>
+<li class="rowli" data-id={it.id} data-h={live && it.t !== 'm' && it.h && !it.dicht ? JSON.stringify(it.h.slice(0, 8)) : undefined}>
   <a class="row" href={ix.url(it.id)}>
     <span class={`tile ${it.t}${unsure ? ' unconf' : ''}${cancel ? ' cancel' : ''}${catCls(it)}`} title={kindLabel(it)}><svg class="i" aria-hidden="true"><use href={`#i-${kindIcon(it)}`} /></svg></span>
     <span class="r-main"><span class={`r-name${cancel ? ' strike' : ''}`}>{it.name}</span><span class="r-meta">{line}</span><span class="r-meta">{meta}</span></span>

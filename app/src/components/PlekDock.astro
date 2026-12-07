@@ -40,6 +40,18 @@ const { href, label } = Astro.props;
       sn.textContent = open ? `Nu open: ${open} ${open === 1 ? w[0] : w[1]}` : `Nu is er geen ${w[0]} open`;
       sn.classList.toggle('open', open > 0); sn.hidden = false;
     }
+    // Winkelpagina: buren met "nu open" of "opent om 10:00" vooraan de eerste regel.
+    document.querySelectorAll('.rows[data-from]').forEach(ul => {
+      const [y, m, d] = ul.dataset.from.split('-').map(Number), i0 = Math.round((today - new Date(y, m - 1, d)) / 864e5);
+      ul.querySelectorAll('li[data-h]').forEach(li => {
+        const iv = JSON.parse(li.dataset.h)[i0], meta = li.querySelector('.r-meta');
+        if (!iv || !meta) return;
+        const cur = iv.find(([a, b]) => min >= a && min < b), later = iv.find(([a]) => a > min), s = document.createElement('span');
+        s.className = `st-i ${cur ? 'open' : later ? 'later' : 'closed'}`;
+        s.textContent = cur ? `Nu open, tot ${hm(cur[1])}` : later ? `Opent om ${hm(later[0])}` : 'Vandaag dicht';
+        meta.prepend(s, ' · ');
+      });
+    });
     document.querySelectorAll(`.pl-hours tr[data-wd="${now.getDay()}"]`).forEach(tr => tr.classList.add('vandaag'));
     // Markt: over hoeveel dagen
     const af = document.getElementById('pl-aftel');

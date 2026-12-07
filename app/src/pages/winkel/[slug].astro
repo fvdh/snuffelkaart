@@ -1,6 +1,7 @@
 ---
 // Winkelpagina (ontwerp "deurbordje", 9 nov): bovenaan als tekst wat een zoeker wil weten (open nu, de hele week, adres, telefoon),
-// dan de kaart als ingang naar de app, dan tijden per dag, reviews, wat er in de buurt zaterdag open is en markten.
+// dan meteen de winkels in de buurt en links naar plaats en provincie (7 dec: 74% van de zoekers bekeek maar één pagina), dan de kaart
+// als ingang naar de app, dan tijden per dag, reviews (alleen als die er zijn) en markten.
 import Tekst from '../../layouts/Tekst.astro';
 import ItemRow from '../../components/ItemRow.astro';
 import KaartBlok from '../../components/KaartBlok.astro';
@@ -8,9 +9,9 @@ import PlekDock from '../../components/PlekDock.astro';
 import '../../styles/plek.css';
 import type { Place } from '../../lib/model';
 import { catOf, km, dLong, DAYS_LONG, hm, cap } from '../../lib/model';
-import { near, thin, weekIntervals, hoursSpec, hoursSummary, fmtTel, splitAddr, niceVenue } from '../../lib/seo';
+import { near, thin, genericName, weekIntervals, hoursSpec, hoursSummary, fmtTel, splitAddr, niceVenue, PROVINCES } from '../../lib/seo';
 import { CAT } from '../../components/ui';
-import { ix, places, markets, from, holidays, extra, SITE } from '../../lib/sitedata';
+import { ix, places, markets, from, holidays, extra, prov, SITE } from '../../lib/sitedata';
 import { avg } from '../../lib/bijdragen';
 import { DAY_CATS } from '../../lib/plan';
 
@@ -25,7 +26,9 @@ const webTxt = p.website?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
 const tel = p.phone?.split(';')[0].trim(), telTxt = tel && fmtTel(tel), telHref = tel?.replace(/[^\d+]/g, '');
 const { street, pc, town } = splitAddr(p.addr, p.place);
 const osm = /^osm-([nwr])(\d+)$/.exec(p.id), osmUrl = osm ? `https://www.openstreetmap.org/${{ n: 'node', w: 'way', r: 'relation' }[osm[1] as 'n' | 'w' | 'r']}/${osm[2]}` : null;
-const mk = near(p, markets, from, 10, 4);
+// Markten: één regel per reeks (dezelfde snuffelmarkt vier keer is één markt), eerstvolgende datum, "+3 data" voor de rest.
+const mkAll = near(p, markets, from, 10, Infinity), mkMore = new Map<string, number>();
+const mk = mkAll.filter(m => { const u = ix.url(m.id), n = mkMore.get(u); mkMore.set(u, (n ?? -1) + 1); return n === undefined; }).slice(0, 4);
 const route = `https://www.google.com/maps/dir/?api=1&destination=${p.lat.toFixed(5)},${p.lon.toFixed(5)}`; // iPhone opent dit ook netjes
 const kaart = `/kaart/?open=${encodeURIComponent(p.id)}`;
 const checked = p.checked ? dLong(p.checked).toLowerCase() : null;
@@ -35,9 +38,17 @@ const others = places.filter(o => o !== p && km(p, o) < 5 && DAY_CATS.includes(c
   .filter(o => !seenName.has(o.name.toLowerCase()) && seenName.add(o.name.toLowerCase())).slice(0, 12);
 const satOf = (o: Place) => weekIntervals(o.h, from, holidays)?.find(d => d.wd === 6)?.iv ?? [];
 const sat = others.filter(o => km(p, o) < 2.5 && satOf(o).length).slice(0, 5);
+// Anders: winkels mét tijden eerst (daar kun je heen), dan op afstand.
+const buren = [...others].sort((a, b) => +!a.h - +!b.h || km(p, a) - km(p, b)).slice(0, 6);
+// Doorlinks: de eigen stadspagina, anders de dichtstbijzijnde met minstens twee kringlopen; en de provincie.
+const nK = (c: (typeof ix.cities)[number]) => c.shops.filter(s => catOf(s) === 'kringloop').length;
+const city = ix.cities.find(x => x.name === p.place) ?? ix.cities.filter(x => nK(x) > 1).sort((a, b) => km(p, a) - km(p, b))[0];
+const cityTxt = city && (city.name === p.place ? (nK(city) ? `Alle kringlopen in ${city.name} (${nK(city)})` : `Alle tweedehandswinkels in ${city.name} (${city.shops.length})`) : `Kringlopen in de buurt: ${city.name} (${nK(city)})`);
+const province = PROVINCES.find(x => x.pdok === prov[p.place ?? '']);
 const kmTxt = (k: number) => (k < 1 ? `${Math.max(50, Math.round(k * 20) * 50)} m` : `${k.toFixed(1).replace('.', ',')} km`);
 const reviews = extra.reviews[p.id] ?? [], photos = extra.photos[p.id] ?? [], rating = avg(reviews);
 const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const h1 = genericName(p.name, p.place) ? `${p.name} ${p.place}` : p.name;
 const url = ix.url(p.id), title = `${p.name}${p.place ? `, ${p.place}` : ''}: openingstijden en adres`;
 const summary = wk && hoursSummary(wk);
 const description = `${sort}${p.place ? ` in ${p.place}` : ''}${p.addr ? `, ${street}` : ''}. ` + (summary ? `Open ${summary}.` : p.dicht ? 'Volgens de eigen website tijdelijk gesloten.' : p.afspraak ? 'Alleen op afspraak.' : p.meld?.k === 'onregelmatig' ? `Niet elke week open: ${p.meld.q.slice(0, 80)}` : p.siteDead ? 'Openingstijden onbekend en de website werkt niet meer; bel even voordat je gaat.' : 'Openingstijden nog onbekend; bel even voordat je gaat.') + (telTxt ? ` Telefoon ${telTxt}.` : '');
@@ -56,7 +67,7 @@ const fmtDate = (iso: string) => `${dLong(iso)}${iso.slice(0, 4) !== from.slice(
   <nav aria-label="Kruimelpad"><ol class="pl-crumbs">{crumbs.map(([n, u], i) => i < crumbs.length - 1 ? <li><a href={u}>{n}</a></li> : <li aria-current="page">{n}</li>)}</ol></nav>
 
   <div class="pl-sign">
-    <h1>{p.name}</h1>
+    <h1>{h1}</h1>
     <p class="pl-what"><span class={`pl-shape c-${c}`} aria-hidden="true"></span>{sort}{p.place && ` in ${p.place}`}</p>
     <div class="pl-door">
       {p.h && <p class="pl-now" id="pl-nu" data-from={from} data-h={JSON.stringify(p.h.slice(0, 14))} hidden></p>}
@@ -77,16 +88,29 @@ const fmtDate = (iso: string) => `${dLong(iso)}${iso.slice(0, 4) !== from.slice(
     <div class="pl-acts">
       <a class="btn primary" href={kaart}><svg class="i" aria-hidden="true"><use href="#i-map" /></svg>Bekijk op de kaart</a>
       {tel && <a class="btn" href={`tel:${telHref}`}><svg class="i" aria-hidden="true"><use href="#i-phone" /></svg>Bel</a>}
+      {!tel && (web ? <a class="btn" href={web} rel="nofollow"><svg class="i" aria-hidden="true"><use href="#i-globe" /></svg>Website</a>
+        : p.fb && <a class="btn" href={`https://www.facebook.com/${p.fb}`} rel="nofollow"><svg class="i" aria-hidden="true"><use href="#i-globe" /></svg>Facebook</a>)}
       <a class="btn" href={route} rel="nofollow"><svg class="i" aria-hidden="true"><use href="#i-route" /></svg>Route</a>
     </div>
     <p class="pl-src">{p.hs === 'bezoeker' ? `Tijden doorgegeven door ${p.hb} en door ons nagekeken` : p.hs === 'web' ? <>Tijden van <a href={p.hu} rel="nofollow">de website van de winkel</a></> : p.hs === 'fb' && p.fb ? <>Tijden van <a href={`https://www.facebook.com/${p.fb}`} rel="nofollow">hun Facebookpagina</a>, door ons overgenomen</> : p.h ? `Tijden uit ${p.src === 'osm' ? 'OpenStreetMap' : 'Overture Maps'}` : `Deze winkel komt uit ${p.src === 'osm' ? 'OpenStreetMap' : 'een open kaartbron (Overture Maps)'} en is nog niet door ons bekeken`}{checked ? `, gecontroleerd op ${checked}` : ''}.{p.h && ' Rond feestdagen kan het afwijken.'}{p.kind === 'tweedehands' && ' Geen standaard kringloop: eigen aanbod en eigen prijzen.'}</p>
   </div>
 
+  {sat.length >= 2 ? <section aria-labelledby="h-buurt">
+      <h2 class="pl-h" id="h-buurt">Op loopafstand en zaterdag open</h2>
+      <ul class="rows" data-from={from}>{sat.map(o => <ItemRow it={o} live note={`za ${ivTxt(satOf(o))} · ${kmTxt(km(p, o))}`} />)}</ul></section>
+    : buren.length > 0 && <section aria-labelledby="h-buurt">
+      <h2 class="pl-h" id="h-buurt">Tweedehands rond {h1}</h2>
+      <ul class="rows" data-from={from}>{buren.map(o => <ItemRow it={o} live note={`${o.place ?? ''} · ${kmTxt(km(p, o))}`} />)}</ul></section>}
+  {(city || province) && <p class="pl-links">
+    {city && <a class="pl-more" href={`/${city.slug}/`}>{cityTxt}</a>}
+    {province && <a class="pl-more" href={`/provincie/${province.slug}/`}>Kringlopen en markten in {province.name}</a>}
+  </p>}
+
   <KaartBlok items={[p, ...mk, ...others]} hl={p.id} href={kaart} label={`${others.length + mk.length} plekken in de buurt op de kaart`} />
 
-  <div class="pl-two">
+  <div class={reviews.length ? 'pl-two' : undefined}>
     <section aria-labelledby="h-tijden">
-      <h2 class="pl-h" id="h-tijden">Openingstijden {p.name}</h2>
+      <h2 class="pl-h" id="h-tijden">Openingstijden {h1}</h2>
       {wk ? <table class="pl-hours"><caption class="sr">Openingstijden in een gewone week</caption><tbody>{wk.map(({ wd, iv }) => <tr data-wd={wd}><th scope="row">{cap(DAYS_LONG[wd])}</th><td>{ivTxt(iv)}</td></tr>)}</tbody></table>
         : <>
           {(p.dicht || p.afspraak) && p.hq && <p class="pl-quote">“{p.hq}”</p>}
@@ -95,35 +119,25 @@ const fmtDate = (iso: string) => `${dLong(iso)}${iso.slice(0, 4) !== from.slice(
           {!p.dicht && !p.afspraak && <p>Ben je er geweest en weet je wanneer hij open is? <a href={`${kaart}&tijden=1`} rel="nofollow">Geef de tijden door</a>; wij kijken ze na.</p>}
         </>}
     </section>
-    <section aria-labelledby="h-rev">
-      <h2 class="pl-h" id="h-rev">{reviews.length ? `Reviews · ${String(rating).replace('.', ',')} van 5 (${reviews.length})` : 'Reviews'}</h2>
-      {reviews.length ? <>
-        {reviews.map(r => <div class="rev"><span class="stars" role="img" aria-label={`${r.stars} van 5 sterren`}>{[1, 2, 3, 4, 5].map(i => <svg class="i" aria-hidden="true" style={`opacity:${i <= r.stars ? 1 : 0.25}`}><use href="#i-star" /></svg>)}</span>{r.text && <p>{r.text}</p>}<small>{r.name} · bezocht in {MONTHS[+r.month.slice(5) - 1]} {r.month.slice(0, 4)}</small></div>)}
-        <p class="pl-src">Reviews komen online na controle. <a href="/hoe-we-controleren#reviews">Hoe we reviews controleren</a></p></>
-        : <p>Nog geen reviews. Ben je er geweest? <a href={kaart} rel="nofollow">Schrijf de eerste</a>; we zetten hem erop na controle.</p>}
-    </section>
+    {reviews.length > 0 && <section aria-labelledby="h-rev">
+      <h2 class="pl-h" id="h-rev">Reviews · {String(rating).replace('.', ',')} van 5 ({reviews.length})</h2>
+      {reviews.map(r => <div class="rev"><span class="stars" role="img" aria-label={`${r.stars} van 5 sterren`}>{[1, 2, 3, 4, 5].map(i => <svg class="i" aria-hidden="true" style={`opacity:${i <= r.stars ? 1 : 0.25}`}><use href="#i-star" /></svg>)}</span>{r.text && <p>{r.text}</p>}<small>{r.name} · bezocht in {MONTHS[+r.month.slice(5) - 1]} {r.month.slice(0, 4)}</small></div>)}
+      <p class="pl-src">Reviews komen online na controle. <a href="/hoe-we-controleren/#reviews">Hoe we reviews controleren</a></p>
+    </section>}
   </div>
 
   {photos.length > 0 && <section><h2 class="pl-h">Foto's van {p.name}</h2><div class="photos" style="grid-template-rows:120px 120px">{photos.slice(0, 3).map(f => <div><img src={f.url} alt={f.caption ?? `Foto van ${f.name}`} loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block" /></div>)}</div></section>}
 
-  {sat.length >= 2 ? <section aria-labelledby="h-buurt">
-      <h2 class="pl-h" id="h-buurt">Op loopafstand en zaterdag open</h2>
-      <ul class="rows">{sat.map(o => <ItemRow it={o} note={`za ${ivTxt(satOf(o))} · ${kmTxt(km(p, o))}`} />)}</ul>
-      <a class="pl-more" href={kaart}>Alle winkels rond {p.name} op de kaart</a></section>
-    : others.length > 0 && <section aria-labelledby="h-buurt">
-      <h2 class="pl-h" id="h-buurt">Tweedehands rond {p.name}</h2>
-      <ul class="rows">{others.slice(0, 6).map(o => <ItemRow it={o} note={`${o.place ?? ''} · ${kmTxt(km(p, o))}`} />)}</ul>
-      <a class="pl-more" href={kaart}>Alles in de buurt op de kaart</a></section>}
-
   {mk.length > 0 && <section aria-labelledby="h-markt">
     <h2 class="pl-h" id="h-markt">Markten in de buurt{p.place ? ` van ${p.place}` : ''}</h2>
-    <table class="pl-dates"><tbody>{mk.map(m => <tr><th scope="row">{fmtDate(m.date)}</th><td><a href={ix.url(m.id)}>{m.name}</a><span class="hide-m">{m.venue ? `, ${niceVenue(m.venue)}` : ''}</span></td><td class="r">{kmTxt(km(p, m))}</td></tr>)}</tbody></table>
+    <table class="pl-dates"><tbody>{mk.map(m => <tr><th scope="row">{fmtDate(m.date)}</th><td><a href={ix.url(m.id)}>{m.name}</a>{mkMore.get(ix.url(m.id))! > 0 && ` (+${mkMore.get(ix.url(m.id))} ${mkMore.get(ix.url(m.id)) === 1 ? 'datum' : 'data'})`}<span class="hide-m">{m.venue ? `, ${niceVenue(m.venue)}` : ''}</span></td><td class="r">{kmTxt(km(p, m))}</td></tr>)}</tbody></table>
   </section>}
 
   <section class="pl-owner">
     <p>Is dit jouw winkel? {p.h ? 'Kloppen de tijden niet, pas ze dan zelf aan.' : 'Zet je openingstijden erop, dan zien snuffelaars wanneer je open bent.'} We zetten het erop na een korte controle.</p>
     <a href={`${kaart}&tijden=1`} rel="nofollow">Gegevens doorgeven</a>
   </section>
+  {!reviews.length && <p class="pl-src">Ben je er geweest? <a href={kaart} rel="nofollow">Schrijf de eerste review</a>; we zetten hem erop na controle.</p>}
   <p class="pl-src">{p.src === 'osm' ? <>Gegevens: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-bijdragers</a> (ODbL). Zelf aanpassen kan op <a href={osmUrl!}>OpenStreetMap</a>.</> : <>Gegevens: © Overture Maps Foundation (CDLA Permissive 2.0).</>} Klopt er iets niet? Open de winkel in de app en tik op <b>Klopt er iets niet?</b></p>
   <PlekDock href={kaart} label="Bekijk op de kaart" />
 </Tekst>
