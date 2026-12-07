@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { slugify, siteIndex, weekHours, near, marketSeries, fmtTel, splitAddr, niceVenue, seriesName } from './seo';
+import { slugify, siteIndex, weekHours, near, marketSeries, fmtTel, splitAddr, niceVenue, seriesName, sundayOpen, sundayPages, weekendPages } from './seo';
 import type { Place, Market } from './model';
 
 const P = (id: string, name: string, place: string | null, lat = 52, lon = 5) => ({ id, t: 'k', kind: 'kringloop', name, place, lat, lon, h: null } as unknown as Place);
@@ -58,4 +58,32 @@ test("seriesName haalt de datum uit de marktnaam", () => {
   expect(seriesName("Rommelmarkt 2027")).toBe("Rommelmarkt");
   expect(seriesName("Vlooienmarkt Zwolle")).toBe("Vlooienmarkt Zwolle");
   expect(seriesName("Markt 40-45")).toBe("Markt 40-45");
+});
+
+test('zondag open per provincie: alleen zondag-open winkels, kringlopen eerst, minder dan 3 = dun', () => {
+  // vanaf ma 2026-12-07: dag 6 is zondag 13 dec
+  const zo = Array.from({ length: 7 }, (_, i) => (i === 6 ? [[720, 1020]] : [])) as [number, number][][];
+  const shop = (id: string, place: string, h: [number, number][][] | null, sub?: string) => ({ ...P(id, id, place), h, ...(sub ? { kind: 'tweedehands', sub } : {}) } as Place);
+  const ps = [shop('b', 'Ede', zo, 'kleding'), shop('a', 'Ede', zo), shop('c', 'Arnhem', zo), shop('dicht', 'Ede', Array.from({ length: 7 }, () => [])), shop('u', 'Utrecht', zo), shop('x', 'Ede', null)];
+  const open = sundayOpen(ps, '2026-12-07');
+  expect(open.map(p => p.id).sort()).toEqual(['a', 'b', 'c', 'u']);
+  const pages = sundayPages(open, { Ede: 'Gelderland', Arnhem: 'Gelderland', Utrecht: 'Utrecht' });
+  expect(pages).toHaveLength(12);
+  const gld = pages.find(g => g.pr.slug === 'gelderland')!, utr = pages.find(g => g.pr.slug === 'utrecht')!;
+  expect([gld.xs.map(p => p.id), gld.thin]).toEqual([['c', 'a', 'b'], false]);
+  expect([utr.xs.length, utr.thin]).toEqual([1, true]);
+});
+
+test('markten per provincie: vandaag, dit weekend, anders de eerstvolgende; dun alleen zonder komende markten', () => {
+  const prov = { Ede: 'Gelderland', Venlo: 'Limburg' };
+  const ms = [M('w1', 'Weekend', 'Ede', '2026-12-13'), M('v1', 'Vandaag', 'Ede', '2026-12-07'), M('l2', 'Later 2', 'Venlo', '2027-01-10'), M('l1', 'Later 1', 'Venlo', '2026-12-20')];
+  const pages = weekendPages(ms, prov, '2026-12-07');
+  const gld = pages.find(g => g.pr.slug === 'gelderland')!, lim = pages.find(g => g.pr.slug === 'limburg')!, zee = pages.find(g => g.pr.slug === 'zeeland')!;
+  expect([gld.sat, gld.sun]).toEqual(['2026-12-12', '2026-12-13']);
+  expect([gld.today.map(m => m.id), gld.weekend.map(m => m.id), gld.next, gld.thin]).toEqual([['v1'], ['w1'], [], false]);
+  expect([lim.weekend, lim.next.map(m => m.id), lim.thin]).toEqual([[], ['l1', 'l2'], false]);
+  expect(zee.thin).toBe(true);
+  // op zondag gebouwd: zaterdag is voorbij, vandaag is zondag
+  const zo = weekendPages(ms, prov, '2026-12-13').find(g => g.pr.slug === 'gelderland')!;
+  expect([zo.sat, zo.today.map(m => m.id), zo.weekend.map(m => m.id)]).toEqual(['2026-12-12', ['w1'], ['w1']]);
 });

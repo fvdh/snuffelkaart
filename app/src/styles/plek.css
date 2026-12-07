@@ -28,7 +28,7 @@
 .pl-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px }
 .tp .pl-two > section + section { margin-top: 22px }
 .pl-two-wide { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) }
-.tp h2.pl-h { font-size: 1.25rem; font-weight: 740; letter-spacing: -.015em; line-height: 1.2 }
+.tp h2.pl-h { font-size: 1.25rem; font-weight: 740; letter-spacing: -.015em; line-height: 1.2 } .tp h2.pl-h a { font-weight: inherit }
 
 /* tijden: echte tabel (Google en schermlezers), vandaag vet */
 .pl-hours { width: 100%; max-width: 30rem; border-collapse: collapse; font-variant-numeric: tabular-nums }

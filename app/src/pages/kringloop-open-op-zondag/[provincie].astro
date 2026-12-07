@@ -1,0 +1,74 @@
+---
+// "Kringloop zondag open Gelderland" (7 dec): het provinciekopje van /kringloop-open-op-zondag/ als eigen pagina, met eigen titel.
+// Minder dan drie winkels = dun: noindex en niet in de sitemap (sundayPages).
+import Tekst from '../../layouts/Tekst.astro';
+import KaartBlok from '../../components/KaartBlok.astro';
+import PlekDock from '../../components/PlekDock.astro';
+import '../../styles/plek.css';
+import { catOf, hm, dLong, weekendOf, dayStart } from '../../lib/model';
+import { sundayIv, sundayOpen, sundayPages, splitAddr } from '../../lib/seo';
+import { CAT } from '../../components/ui';
+import { ix, places, from, holidays, prov, generated, SITE } from '../../lib/sitedata';
+
+export function getStaticPaths() {
+  const all = sundayPages(sundayOpen(places, from, holidays), prov);
+  return all.map(g => ({ params: { provincie: g.pr.slug }, props: { g, all } }));
+}
+const { g, all } = Astro.props as { g: ReturnType<typeof sundayPages>[number]; all: ReturnType<typeof sundayPages> };
+const { pr, xs } = g;
+const ivTxt = (iv: [number, number][]) => iv.map(([a, b]) => `${hm(a)}–${hm(b % 1440)}`).join(' en ');
+const nK = xs.filter(p => catOf(p) === 'kringloop').length, cities = new Set(xs.map(p => p.place)).size;
+const [, nextSun] = weekendOf(dayStart(from)), feest = holidays.includes(nextSun);
+const updated = dLong(generated.slice(0, 10)).toLowerCase(), url = `/kringloop-open-op-zondag/${pr.slug}/`;
+const lat = xs.reduce((a, x) => a + x.lat, 0) / (xs.length || 1), lon = xs.reduce((a, x) => a + x.lon, 0) / (xs.length || 1);
+const kaart = xs.length ? `/kaart/?plek=${encodeURIComponent(pr.name)}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}` : '/kaart/';
+const title = `Kringloop open op zondag in ${pr.name}`;
+const description = xs.length
+  ? `${nK} ${nK === 1 ? 'kringloop' : 'kringlopen'} en ${xs.length - nK} andere tweedehandswinkels in ${pr.name} zijn op zondag open, in ${cities} ${cities === 1 ? 'plaats' : 'plaatsen'}. Met de tijden. Bijgewerkt op ${updated}.`
+  : `In ${pr.name} kennen we geen kringloop die op zondag open is. Bijgewerkt op ${updated}.`;
+const crumbs: [string, string][] = [['Snuffelkaart', '/'], ['Open op zondag', '/kringloop-open-op-zondag/'], [pr.name, url]];
+const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, itemListElement: xs.slice(0, 100).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + ix.url(p.id), name: p.name })) };
+const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + u })) };
+const others = all.filter(x => x.pr !== pr);
+---
+<Tekst title={title} description={description} wide tel={`zondag:${pr.slug}`}>
+  {g.thin && <meta name="robots" content="noindex, follow" slot="head" />}
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(ld)} />
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(crumbLd)} />
+  <nav aria-label="Kruimelpad"><ol class="pl-crumbs">{crumbs.map(([n, u], i) => i < crumbs.length - 1 ? <li><a href={u}>{n}</a></li> : <li aria-current="page">{n}</li>)}</ol></nav>
+
+  <div class="pl-sign">
+    <h1>Kringlopen die op zondag open zijn in {pr.name}</h1>
+    <p class="pl-what"><span class="pl-shape" aria-hidden="true"></span>{xs.length ? `${nK} ${nK === 1 ? 'kringloop' : 'kringlopen'} en ${xs.length - nK} andere tweedehandswinkels, in ${cities} ${cities === 1 ? 'plaats' : 'plaatsen'}` : 'Geen winkel waarvan we de zondagtijden kennen'}</p>
+    <div class="pl-door">
+      <p class="pl-week pl-wk">De meeste kringlopen zijn op zondag dicht. {xs.length ? 'Deze niet.' : ''} {feest ? <><b>Let op:</b> {dLong(nextSun).toLowerCase()} is een feestdag, dan kan het anders zijn.</> : <>{`Komende zondag is ${dLong(nextSun).replace(/^Zondag /, '')}.`}</>}</p>
+    </div>
+    <div class="pl-acts"><a class="btn primary" href={kaart}><svg class="i" aria-hidden="true"><use href="#i-map" /></svg>Bekijk op de kaart</a></div>
+    <p class="pl-src">Tijden van de websites van de winkels, OpenStreetMap en bezoekers, elke nacht bijgewerkt (laatst op {updated}). Alleen winkels waarvan we de tijden kennen; bel bij twijfel even.</p>
+  </div>
+
+  {xs.length > 0 && <KaartBlok items={xs} href={kaart} label={`Zondag open in ${pr.name} op de kaart`} />}
+
+  {xs.length > 0 && <section aria-labelledby="h-lijst">
+    <h2 class="pl-h" id="h-lijst">Zondag open in {pr.name}</h2>
+    <table class="pl-dates pl-stad">
+      <thead><tr><th scope="col"><span class="sr">Winkel</span></th><th scope="col" class="r">Zondag</th></tr></thead>
+      <tbody>{xs.map(p => <tr>
+        <th scope="row"><a href={ix.url(p.id)}>{p.name}</a><small>{catOf(p) === 'kringloop' ? '' : `${CAT[catOf(p)][0]} · `}{ix.cityUrl(p.place) ? <a href={ix.cityUrl(p.place)!}>{p.place}</a> : p.place}{splitAddr(p.addr, p.place).street ? `, ${splitAddr(p.addr, p.place).street}` : ''}</small></th>
+        <td class="r">{ivTxt(sundayIv(p, from, holidays))}</td>
+      </tr>)}</tbody>
+    </table>
+  </section>}
+
+  <section aria-labelledby="h-meer">
+    <h2 class="pl-h" id="h-meer">Meer in {pr.name}</h2>
+    <p><a href={`/provincie/${pr.slug}/`}>Alle kringlopen en markten in {pr.name}</a>, met de tijden van de hele week. Op zondag zijn er vaak ook markten: <a href={`/rommelmarkt-dit-weekend/${pr.slug}/`}>rommelmarkten dit weekend in {pr.name}</a>.</p>
+  </section>
+
+  <section aria-labelledby="h-prov">
+    <h2 class="pl-h" id="h-prov">Zondag open in andere provincies</h2>
+    <p class="pl-places">{others.map(x => <><a href={`/kringloop-open-op-zondag/${x.pr.slug}/`}>{x.pr.name}</a><small>{x.xs.length}</small> </>)}</p>
+    <p><a href="/kringloop-open-op-zondag/">Heel Nederland</a></p>
+  </section>
+  <PlekDock href={kaart} label="Bekijk op de kaart" />
+</Tekst>

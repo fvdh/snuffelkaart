@@ -1,23 +1,22 @@
 ---
 // "Kringloop open op zondag" (9 nov): veel gezocht, en wij hebben het antwoord. Per provincie een tabel met de winkels die in een
 // gewone week op zondag open zijn (feestdagen tellen niet mee, zie weekIntervals), met de tijden als tekst. Kringlopen eerst.
+// Elke provincie heeft ook een eigen pagina (/kringloop-open-op-zondag/gelderland/, 7 dec): daar wordt op gezocht.
 import Tekst from '../layouts/Tekst.astro';
 import KaartBlok from '../components/KaartBlok.astro';
 import PlekDock from '../components/PlekDock.astro';
 import '../styles/plek.css';
 import type { Place } from '../lib/model';
 import { catOf, hm, dLong, weekendOf, dayStart } from '../lib/model';
-import { weekIntervals, PROVINCES, splitAddr } from '../lib/seo';
+import { sundayIv, sundayOpen, sundayPages, splitAddr } from '../lib/seo';
 import { CAT } from '../components/ui';
-import { DAY_CATS } from '../lib/plan';
 import { ix, places, from, holidays, prov, generated, SITE } from '../lib/sitedata';
 
-const sun = (p: Place) => (p.dicht ? [] : weekIntervals(p.h, from, holidays)?.find(d => d.wd === 0)?.iv ?? []);
-const open = places.filter(p => DAY_CATS.includes(catOf(p)) && p.place && sun(p).length);
+const sun = (p: Place) => sundayIv(p, from, holidays);
+const open = sundayOpen(places, from, holidays);
 const kring = open.filter(p => catOf(p) === 'kringloop');
 const ivTxt = (iv: [number, number][]) => iv.map(([a, b]) => `${hm(a)}–${hm(b % 1440)}`).join(' en ');
-const byProv = PROVINCES.map(pr => ({ pr, xs: open.filter(p => prov[p.place!] === pr.pdok).sort((a, b) => (catOf(a) === 'kringloop' ? 0 : 1) - (catOf(b) === 'kringloop' ? 0 : 1) || a.place!.localeCompare(b.place!, 'nl') || a.name.localeCompare(b.name, 'nl')) }))
-  .filter(g => g.xs.length);
+const byProv = sundayPages(open, prov).filter(g => g.xs.length);
 const cities = new Set(open.map(p => p.place)).size;
 const [, nextSun] = weekendOf(dayStart(from)), feest = holidays.includes(nextSun);
 const updated = dLong(generated.slice(0, 10)).toLowerCase(), url = '/kringloop-open-op-zondag/';
@@ -47,7 +46,7 @@ const crumbLd = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', i
   <KaartBlok items={open} href="/kaart/" label="Alle zondag-open winkels op de kaart" />
 
   {byProv.map(({ pr, xs }) => <section aria-labelledby={pr.slug}>
-    <h2 class="pl-h" id={pr.slug}>Zondag open in {pr.name}</h2>
+    <h2 class="pl-h" id={pr.slug}><a href={`/kringloop-open-op-zondag/${pr.slug}/`}>Zondag open in {pr.name}</a></h2>
     <table class="pl-dates pl-stad">
       <thead><tr><th scope="col"><span class="sr">Winkel</span></th><th scope="col" class="r">Zondag</th></tr></thead>
       <tbody>{xs.map(p => <tr>
