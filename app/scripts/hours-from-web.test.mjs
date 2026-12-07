@@ -228,4 +228,40 @@ describe("ketenpagina met blokken per plaats (GOED voor GOED, 9 nov)", () => {
   });
   it("zonder plaats: twijfel, dus niets", () => expect(parseHoursNL(txt)).toBeNull());
   it("hoursFromHtml haalt de plaats uit het adres", () => expect(hoursFromHtml(txt.replace(/\n/g, "<br>"), "Delta-Industrieweg 38, 3251 LX Stellendam")?.oh).toBe("Mo-Fr 09:00-17:00; Sa 10:00-17:00"));
+  it("plaats met haakjes", () => {
+    const t = "Openingstijden\nBergen (NH):\nMaandag t/m vrijdag van 10:00 tot 17:00\nZaterdag van 10:00 tot 16:00\nAlkmaar:\nDinsdag t/m zaterdag van 9:00 tot 16:00\n";
+    expect(parseHoursNL(t, "Bergen (NH)")?.oh).toBe("Mo-Fr 10:00-17:00; Sa 10:00-16:00");
+  });
+});
+
+describe("steekproef 7 dec: veel vertoonde winkels zonder tijden", () => {
+  it("zin met 'geopend' tussen dagen en tijden (Kenia Winkeltje)", () => {
+    expect(parseHoursNL("Openingstijden winkel\nDe winkel is iedere vrijdag en zaterdag geopend van 11.00 uur tot 15.00 uur.\nDe winkel is gesloten in juli en augustus.")?.oh).toBe("Fr-Sa 11:00-15:00");
+  });
+  it("vaste dagen plus 'eerste en derde zaterdag van de maand': niets (zaterdag is niet dicht)", () => {
+    expect(parseHoursNL("Openingstijden: Het pand is op maandag en woensdag geopend van 10 tot 15 uur. Ook op de eerste en derde zaterdag van de maand is het pand open van 10 tot 15 uur.")).toBeNull();
+    expect(parseHoursNL("Openingstijden: Het pand is op maandag en woensdag geopend van 10 tot 15 uur.")?.oh).toBe("Mo 10:00-15:00; We 10:00-15:00");
+  });
+  it("'tussen 12.00 en 17.00 uur' is van … tot", () => {
+    expect(parseHoursNL("Openingstijden\nwoensdag t/m zaterdag tussen 12.00 en 17.00 uur")?.oh).toBe("We-Sa 12:00-17:00");
+    expect(parseHoursNL("Wij zijn open di t/m za tussen 10 en 16 uur")?.oh).toBe("Tu-Sa 10:00-16:00");
+  });
+  it("zin die doorloopt over inleveren telt niet", () => {
+    expect(parseHoursNL("Openingstijden\nma t/m vr tussen 9.00 en 12.00 uur kunt u goederen inleveren.")).toBeNull();
+  });
+  it("Windows-regeleinden", () => expect(toText("<p>Maandag\r\n10:00 - 17:00</p>")).toBe("Maandag\n10:00 - 17:00\n"));
+  it("op afspraak: bezichtigen, en 'openingstijden: bel voor een afspraak'", async () => {
+    const { byAppointment } = await import('./hours-from-web.mjs');
+    expect(byAppointment("Adres afhalen en vrijblijvend bezichtigen op afspraak : Eekstraat 14")).toBe(true); // Antiek & Chique
+    expect(byAppointment("Openingstijden: Mail of bel even voor een afspraak.")).toBe(true); // Antiekeprenten
+    expect(byAppointment("Openingstijden: zaterdag 10-16, verder op afspraak")).toBe(false); // wel tijden
+  });
+  it("buurwinkel: eigen straat met alleen een ander huisnummer", async () => {
+    const { neighbour } = await import('./hours-from-web.mjs');
+    expect(neighbour("Molenstraat 39, 2513 BJ Den Haag", "De Tijdspiegel\nMolenstraat 51 `s-Gravenhage")).toBe("Molenstraat 51"); // Episode Vintage
+    expect(neighbour("Molenstraat 39, 2513 BJ Den Haag", "Molenstraat 39a, Den Haag")).toBeNull();
+    expect(neighbour("Groene Hilledijk 214-216, 3074AC Rotterdam", "Groene Hilledijk 214")).toBeNull();
+    expect(neighbour("Hoofdstraat 139, 7311AT Apeldoorn", "Kerkstraat 5")).toBeNull(); // straat staat er niet: niets te zeggen
+    expect(neighbour("Hoofdstraat 139, 7311AT Apeldoorn", "Hoofdstraat 139\nParkeren: Nieuwe Hoofdstraat 12")).toBeNull(); // eigen adres staat er ook
+  });
 });
