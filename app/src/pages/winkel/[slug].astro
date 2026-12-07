@@ -51,7 +51,13 @@ const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 
 const h1 = genericName(p.name, p.place) ? `${p.name} ${p.place}` : p.name;
 const url = ix.url(p.id), title = `${p.name}${p.place ? `, ${p.place}` : ''}: openingstijden en adres`;
 const summary = wk && hoursSummary(wk);
-const description = `${sort}${p.place ? ` in ${p.place}` : ''}${p.addr ? `, ${street}` : ''}. ` + (summary ? `Open ${summary}.` : p.dicht ? 'Volgens de eigen website tijdelijk gesloten.' : p.afspraak ? 'Alleen op afspraak.' : p.meld?.k === 'onregelmatig' ? `Niet elke week open: ${p.meld.q.slice(0, 80)}` : p.siteDead ? 'Openingstijden onbekend en de website werkt niet meer; bel even voordat je gaat.' : 'Openingstijden nog onbekend; bel even voordat je gaat.') + (telTxt ? ` Telefoon ${telTxt}.` : '');
+// Geen tijden (GSC 7 dec: de helft van de vertoningen, bijna geen klikken): noem in de zoekresultaten de dichtstbijzijnde winkel waarvan we ze wél weten.
+// Kort houden: Google kapt rond 155 tekens af. Alleen de open dagen ("open di, do, za").
+const alt1 = !summary && buren.find(o => o.h && km(p, o) < 3), altWk = alt1 && weekIntervals(alt1.h, from, holidays);
+const altDays = altWk && [1, 2, 3, 4, 5, 6, 0].filter(d => altWk.find(x => x.wd === d)?.iv.length).map(d => ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][d]);
+const alt = alt1 && altDays?.length ? ` Vlakbij (${kmTxt(km(p, alt1))}): ${alt1.name}, open ${altDays.join(', ')}.` : '';
+const status = summary ? `Open ${summary}.` : p.dicht ? 'Volgens de eigen website tijdelijk gesloten.' : p.afspraak ? 'Alleen op afspraak.' : p.meld?.k === 'onregelmatig' ? `Niet elke week open: ${p.meld.q.slice(0, 80)}` : p.siteDead ? 'Openingstijden onbekend en de website werkt niet meer; bel even voordat je gaat.' : null;
+const description = `${sort}${p.place ? ` in ${p.place}` : ''}${p.addr ? `, ${street}` : ''}. ` + (status ? status + (telTxt ? ` Telefoon ${telTxt}.` : '') : telTxt ? `Tijden nog onbekend, bel even: ${telTxt}.` : 'Openingstijden nog onbekend.') + alt;
 const crumbs: [string, string][] = [['Snuffelkaart', '/'], ...(cityUrl ? [[p.place!, cityUrl] as [string, string]] : []), [p.name, url]];
 const ld = { '@context': 'https://schema.org', '@type': 'Store', name: p.name, url: SITE + url, geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lon },
   ...(p.addr ? { address: { '@type': 'PostalAddress', streetAddress: street, ...(pc ? { postalCode: pc } : {}), addressLocality: town ?? undefined, addressCountry: 'NL' } } : {}), ...(tel ? { telephone: telTxt } : {}), ...(web ? { sameAs: web } : {}), ...(wk ? { openingHoursSpecification: hoursSpec(wk) } : {}),
