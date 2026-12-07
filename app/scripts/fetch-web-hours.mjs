@@ -6,7 +6,7 @@
 //          npm run data:web -- --limit=50 (proef)
 import fs from 'node:fs';
 import https from 'node:https';
-import { hoursFromHtml, parseHoursNL, toText, siteKey, keep, tempClosed, byAppointment } from './hours-from-web.mjs';
+import { hoursFromHtml, parseHoursNL, toText, siteKey, keep, tempClosed, byAppointment, neighbour } from './hours-from-web.mjs';
 import { snippet, hashOf, askAI, statusSnippet, askStatus } from './hours-ai.mjs';
 
 const PLACES = new URL('../public/data/places.json', import.meta.url), OUT = new URL('../data-raw/web-hours.json', import.meta.url);
@@ -16,7 +16,7 @@ const UA = 'Mozilla/5.0 (compatible; Snuffelkaart/1.0; +https://snuffelkaart.nl/
 const SKIP = /facebook|instagram|marktplaats|g\.page|google\.|linktr\.ee|tiktok|twitter|x\.com|youtube|wa\.me|allekringloopwinkels|kringloopwinkels?\.(nl|info|com)|kringlopen\.nl|tweedehandswinkels|openingstijden\.|openingstijdenwinkels|telefoonboek|telefoongids|cylex|opendi|hotfrog|yelp|tripadvisor|goudengids|bedrijvenpagina|drimble|infobel|kompass|oozo|plaatsengids|nederlandsewinkels/i;
 // MAX_AGE 6 dagen: de wekelijkse run (elke 7 dagen, zelfde tijd) leest dan echt alles opnieuw; bij 7 was het net te vers (6 nov).
 // VERSION ophogen als de parser of de AI-lezer beter wordt: dan wordt alles meteen opnieuw gelezen, niet pas na de cache.
-const WORKERS = 8, PAUSE = 800, MAX_AGE = 6 * 864e5, VERSION = 13; // 3: AI-antwoorden met een dag in twee regels samengevoegd; 4: dagen en tijden in twee kolommen; 5: postcodes ook van de tijdenpagina; 6: vestigingsblok op eigen straat; 7: tijdelijk gesloten; 8: Engelse dagen; 9: vestiging op postcode, "openingstijden en inname"; 10: links "Onze winkel", niet de homepage zelf; 12: op afspraak; 13: tijden zonder streepje, microdata, archief bij blokkade, certificaat, andere UA
+const WORKERS = 8, PAUSE = 800, MAX_AGE = 6 * 864e5, VERSION = 14; // 3: AI-antwoorden met een dag in twee regels samengevoegd; 4: dagen en tijden in twee kolommen; 5: postcodes ook van de tijdenpagina; 6: vestigingsblok op eigen straat; 7: tijdelijk gesloten; 8: Engelse dagen; 9: vestiging op postcode, "openingstijden en inname"; 10: links "Onze winkel", niet de homepage zelf; 12: op afspraak; 13: tijden zonder streepje, microdata, archief bij blokkade, certificaat, andere UA; 14: doorstuurpagina's, "store"-link, /contact raden, "geopend tussen … en …", bezichtigen op afspraak, buurwinkel op ander huisnummer
 
 
 const cache = fs.existsSync(OUT) && !process.argv.includes('--fresh') ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {};
@@ -44,7 +44,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function get(url) {
   let r;
   try { r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(12000) }); }
-  catch (e) { if (/CERT|SIGNATURE|SELF_SIGNED|ISSUER/.test(e.cause?.code ?? '')) return laxGet(url).catch(() => archived(url, e)); if (/TIMEOUT/.test(e.cause?.code ?? '')) return archived(url, e); throw e; }
+  catch (e) { if (/CERT|SIGNATURE|SELF_SIGNED|ISSUER/.test(e.cause?.code ?? '')) return laxGet(url).catch(() => archived(url, e)); if (/TIMEOUT|UND_ERR_SOCKET|ECONNRESET/.test(e.cause?.code ?? '')) return archived(url, e); throw e; } // SOCKET: server hangt op bij onze UA (Noordhuis, 6 sites), net als een 403
   if ([403, 429, 503].includes(r.status)) return archived(url, new Error(`status ${r.status}`)); // blokkade (Cloudflare-controle e.d.), geen "weg"
   if (!r.ok || !/html/i.test(r.headers.get('content-type') ?? 'html')) throw new Error(`status ${r.status}`);
   return { html: (await r.text()).slice(0, 2_000_000), url: r.url };
@@ -126,11 +126,13 @@ function candidates(html, base) {
   const out = [];
   for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
     const label = (m[2].replace(/<[^>]+>/g, ' ') + ' ' + m[1]).toLowerCase();
-    const score = /openingstijd|openingsuren|tijden/.test(label) ? 3 : /contact|bezoek|route|adres|onze winkel|vestiging|locatie/.test(label) ? 2 : /winkel/.test(label) ? 1 : 0; // "Onze Winkel" (The Musketeer)
-    if (!score || /klantcontact/.test(label)) continue; // tijden van het loket, niet van de winkel (KDC Kaatsheuvel)
+    const score = /openingstijd|openingsuren|tijden/.test(label) ? 3 : /contact|bezoek|route|adres|onze winkel|vestiging|locatie/.test(label) ? 2 : /winkel|\bstore\b/.test(label) ? 1 : 0; // "Onze Winkel" (The Musketeer), "DIRKSON | STORE"
+    if (!score || /klantcontact|winkelwagen|winkelmand/.test(label)) continue; // tijden van het loket, niet van de winkel (KDC Kaatsheuvel); winkelwagen kost een plek
     try { const u = new URL(m[1], base); if (u.host === new URL(base).host && /^https?:$/.test(u.protocol) && u.href.split('#')[0] !== base.split('#')[0] && u.pathname !== '/') out.push([score, u.href.split('#')[0]]); } catch { /* ongeldige link */ }
   }
-  return [...new Map(out.sort((a, b) => b[0] - a[0]).map(([, u]) => [u, u])).keys()].slice(0, 2);
+  // Menu in JavaScript of als plaatje: geen bruikbare link. Dan de gebruikelijke adressen raden; wat niet bestaat geeft een 404.
+  const o = new URL(base).origin, guess = [`${o}/openingstijden`, `${o}/contact`].map(u => [0, u]);
+  return [...new Map([...out.sort((a, b) => b[0] - a[0]), ...guess].map(([, u]) => [u, u])).keys()].filter(u => u !== base.split('#')[0]).slice(0, 2);
 }
 
 const PCK0 = a => /\b([1-9]\d{3})\s?([A-Z]{2})\b/i.exec(a ?? '')?.slice(1).join('').toUpperCase();
@@ -138,9 +140,12 @@ async function read(key, url) {
   const res = { url, read: new Date().toISOString(), oh: null, page: null, note: null, v: VERSION };
   try {
     if (!(await allowed(url))) { res.note = 'robots.txt'; return res; }
-    const first = await getAny(url);
-    // Oude site met frames (De Vries Antiek): de tekst staat in de frames, de startpagina zelf is leeg. Plak ze achter elkaar.
-    if (/<frameset/i.test(first.html)) for (const m of [...first.html.matchAll(/<i?frame\b[^>]*\bsrc=["']([^"'#]+)["']/gi)].slice(0, 6)) {
+    let first = await getAny(url);
+    // Lege doorstuurpagina (meta refresh of location.href, De Doofpot, Antiekeprenten): de pagina waar hij naartoe stuurt.
+    const to = toText(first.html).length < 300 && /<meta[^>]+http-equiv=["']?refresh["']?[^>]+content=["'][^"']*url=\s*['"]?([^"'>\s]+)|location(?:\.href)?\s*=\s*["']([^"']+)["']|location\.replace\(\s*["']([^"']+)["']/i.exec(first.html);
+    if (to) try { const u = new URL(to[1] ?? to[2] ?? to[3], first.url).href; if (!SKIP.test(u) && (await allowed(u))) { await sleep(PAUSE); first = await get(u); } } catch { /* doorsturen mislukt: de lege pagina */ }
+    // Oude site met frames (De Vries Antiek, As Good As New met "src = …"): de tekst staat in de frames, de startpagina zelf is leeg. Plak ze achter elkaar.
+    if (/<frameset/i.test(first.html)) for (const m of [...first.html.matchAll(/<i?frame\b[^>]*\bsrc\s*=\s*["']([^"'#]+)["']/gi)].slice(0, 6)) {
       try { const u = new URL(m[1], first.url); if (u.host !== new URL(first.url).host || !(await allowed(u.href))) continue; await sleep(PAUSE); first.html += `\n<hr>\n${(await get(u.href)).html}`; } catch { /* frame weg */ }
     }
     let html = first.html, at = first.url;
@@ -178,6 +183,10 @@ async function read(key, url) {
     const shut = !hit && seen.find(([, h]) => tempClosed(toText(h)));
     if (shut) { res.dicht = true; res.page = shut[0]; res.ok = res.read; res.note = 'tijdelijk gesloten'; return res; } // geen AI nodig
     if (!hit) [hit, at] = await viaAI(key, seen, at, res);
+    // Eigen straat met alleen een ander huisnummer op de site: de buurwinkel (Episode Vintage, Molenstraat 39, linkt naar De Tijdspiegel op nr. 51).
+    // Liever onbekend dan de tijden van de buren; beheer ziet het adres (Winkels → Website meldt). Geen oude tijden bewaren.
+    const buur = hit && shops.length === 1 && (perHost.get(key.split('/')[0]) ?? 1) === 1 && neighbour(addr, seen.map(([, h]) => toText(h)).join('\n'));
+    if (buur) return Object.assign(res, { note: `andere winkel: ${buur}`, meld: { k: 'adres', q: buur, page: at } });
     // Postcodes op de pagina (4 cijfers): staat de winkel er niet tussen, dan is het misschien een andere winkel (zie fetch-osm).
     if (hit) { res.oh = hit.oh; res.page = at; res.ok = res.read; res.pc = [...new Set(seen.flatMap(([, h]) => [...toText(h).matchAll(/\b([1-9]\d{3})\s?[A-Z]{2}\b/g)].map(m => m[1])))].slice(0, 12); } // ook van de pagina met de tijden (/contact), niet alleen de homepage
     else { // geen tijden: wat zegt de site dan wel? Eerst de vaste regels, dan de AI-lezer (zie hours-ai.mjs: soorten en wat we ermee doen)

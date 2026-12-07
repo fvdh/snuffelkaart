@@ -3,7 +3,7 @@
 
 /** HTML → platte tekst met regeleinden op blokgrenzen. */
 export function toText(html) {
-  return html.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, ' ') // commentaar: oude verborgen tekst (Aktief)
+  return html.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, ' ') // \r: Windows-regeleinden (De Tijdspiegel); commentaar: oude verborgen tekst (Aktief)
     .replace(/<br\s*\/?>|<\/(p|div|li|tr|td|th|h\d|section|article|dd|dt)>/gi, '\n').replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#8211;|&ndash;|&#8212;|&mdash;/g, '–').replace(/&#\d+;|&\w+;/g, ' ')
     .replace(/[ \t ]+/g, ' ').replace(/ *\n[\s]*/g, '\n').replace(/^ +| +$/gm, '');
@@ -16,7 +16,7 @@ const dayIdx = w => DAY.findIndex(n => n.includes(w.toLowerCase().replace('.', '
 const T = '(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:uur|u)?';
 const RANGE = `${T}\\s*(?:-|–|tot|t/m|to)\\s*${T}`; // "to": tikfout of Engels (GOED voor GOED: "10:00 to 17:00")
 // Eén regel-element: dagen (met t/m of opsomming), dan tijden of "gesloten".
-const ENTRY = new RegExp(`\\b${D}(?:\\s*(?:t/m|tot en met|-|–|tot)\\s*${D}|(?:\\s*(?:,|en|én|&)\\s*${D})*)(\\s*koopavond)?\\s*:?\\s*(?:open\\s+)?(?:van\\s+|tussen\\s+)?(${RANGE}(?:\\s*(?:en|&|,|/|\\|)\\s*(?:van\\s+)?${RANGE})*|(?:zijn\\s+(?:wij|we)\\s+)?(?:gesloten|dicht|closed))`, 'gi');
+const ENTRY = new RegExp(`\\b${D}(?:\\s*(?:t/m|tot en met|-|–|tot)\\s*${D}|(?:\\s*(?:,|en|én|&)\\s*${D})*)(\\s*koopavond)?\\s*:?\\s*(?:(?:zijn\\s+(?:wij|we)\\s+)?(?:geopend|open)\\s+)?(?:van\\s+|tussen\\s+)?(${RANGE}(?:\\s*(?:en|&|,|/|\\|)\\s*(?:van\\s+)?${RANGE})*|(?:zijn\\s+(?:wij|we)\\s+)?(?:gesloten|dicht|closed))`, 'gi');
 // Blokken die niet over de winkeltijden gaan.
 const NOT_SHOP = /spreekuur|inname|inbreng|inlever|brengen|afgifte|aanlever|ophaal|afhaal|doneren|donatie|kantoor|secretariaat|telefon|bereikbaar|feestdag|kerst|oud ?jaar|nieuwjaar|pasen|pinkster|zomer|vakantie|januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}/i;
 
@@ -53,6 +53,8 @@ export function parseHoursNL(text, place = '') {
     // "10 : 00 – 17 : 00" (It Fean) en open/dicht zonder streepje: "Dinsdag\n10:00\n17:30" (Van Roon), "wo t/m zo 11:00 17:00" (1001 Lampen).
     // Niet tussen twee al complete tijden ("10:00-12:00\n13:00-17:00" = ochtend en middag).
     .replace(/\b(\d{1,2}) : (\d{2})\b/g, '$1:$2')
+    // "vrijdag en zaterdag geopend tussen 11.00 en 15.00 uur": "en" is hier de scheiding, geen tweede tijd.
+    .replace(/\btussen\s+(\d{1,2}(?:[:.]\d{2})?\s*(?:uur|u)?)\s+en\s+(?=\d{1,2}(?:[:.]\d{2}|\s*(?:uur|u)\b))/gi, 'van $1 tot ')
     .replace(/(?<![-–]\s*)\b(\d{1,2}[:.]\d{2})(?:\s*uur)?[ \t]*\n?[ \t]*(\d{1,2}[:.]\d{2})\b(?!\s*(?:uur\s*)?[-–])/g, '$1-$2');
   // Engelse site (Outfit Library LESS): dagen en "to"/"closed" naar Nederlands, de rest van de parser blijft gelijk. ponytail: alleen volle dagnamen en Mon-Sun.
   const EN = { mon: 'maandag', tue: 'dinsdag', wed: 'woensdag', thu: 'donderdag', fri: 'vrijdag', sat: 'zaterdag', sun: 'zondag' };
@@ -98,12 +100,17 @@ export function parseHoursNL(text, place = '') {
     // "Openingstijden en inname" (De Liemers): winkel én inname, dus wel de winkeltijden.
     const both = x => x.replace(/(openingstijden|winkel|verkoop)\s*(en|&)\s*(inname|inbreng|inleveren)/gi, '$1');
     if (NOT_SHOP.test(both(before)) || NOT_SHOP.test(inside)) continue;
+    // Zin loopt door over inleveren: "di t/m vr tussen 10.00 en 11.30 uur uw goederen inleveren" (Woord & Daad).
+    // (De match slokt soms het regeleinde op; dan is de volgende regel iets anders.)
+    if (!inside.slice(inside.trimEnd().length).includes('\n') && /inname|inbreng|inlever|brengen|afgifte|aanlever|ophaal|afhaal|doneren|spreekuur/i.test(text.slice(b.end, b.end + 80).split('\n')[0])) continue;
     // Gaat de lijst verder met een dag die we niet konden lezen? Dan is hij half: liever niets dan "za dicht" terwijl ze open zijn.
     if (new RegExp(`^\\s*${D}\\b`, 'i').test(text.slice(b.end, b.end + 60))) continue;
     const header = /openingstijd|openingsuren|winkel|geopend/i.test(before);
     if (!header && b.entries.some(e => e.loose)) continue;
     // "Let op: op woensdag zijn wij gesloten" net onder de lijst gaat voor.
     const note = text.slice(b.end, b.end + 250), shut = [];
+    // "Ook op de eerste en derde zaterdag van de maand open" (Kook Alkmaar): die dag zou dan "dicht" lijken. Liever niets.
+    if (/\b(eerste|tweede|derde|vierde|laatste|1e|2e|3e|4e)\b[^.!\n]{0,40}(maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)[^.!\n]{0,20}van de maand/i.test(note)) continue;
     // Woordgrens ("Sommelsdijk" is geen "di"), en een regel over inname of brengen zegt niets over de winkel (GOED voor GOED).
     for (const line of note.split('\n').filter(l => !NOT_SHOP.test(l))) for (const m of line.matchAll(new RegExp(`\\b${D}[^.!\\n]{0,30}?gesloten|gesloten op ${D}`, 'gi'))) shut.push(dayIdx(m[1] ?? m[2]));
     const week = Array(7).fill(null); let clash = false;
@@ -133,7 +140,7 @@ export function parseHoursNL(text, place = '') {
     }
     return week;
   };
-  const shops = weeks.filter(w => w.shop), esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\const shops = weeks.filter(w => w.shop), week = weeks.length ? merged(weeks) ?? (shops.length === 1 ? shops[0] : null) : null;'), mine = place.length > 2 ? weeks.filter(w => new RegExp(`(^|[^\\p{L}])${esc}([^\\p{L}]|$)`, 'iu').test(w.head)) : [];
+  const shops = weeks.filter(w => w.shop), esc = place.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), mine = place.length > 2 ? weeks.filter(w => new RegExp(`(^|[^\\p{L}])${esc}([^\\p{L}]|$)`, 'iu').test(w.head)) : [];
   const week = weeks.length ? merged(weeks) ?? (mine.length === 1 ? mine[0] : shops.length === 1 ? shops[0] : null) : null;
   if (!week) return null;
   const parts = []; // opeenvolgende dagen met dezelfde tijden samen: Mo-Fr 09:30-16:00
@@ -186,7 +193,8 @@ export function hoursLD(html) {
 export const tempClosed = text => /\b(?:openingstijd\w*|openingsuren)\b[^a-z0-9]{0,20}(?:(?:wij|we) zijn )?(?:tijdelijk|voorlopig) (?:gesloten|dicht)|\b(?:wij zijn|we zijn|de winkel is) (?:tijdelijk|voorlopig) (?:gesloten|dicht)|\b(?:we are|we're|the shop is|the store is) temporarily closed\b/i.test(text);
 /** "Geen vaste openingstijden, maak een afspraak" (De Vries Antiek): er staat geen lijst, maar wel iets wat de bezoeker moet weten.
  *  Alleen gebruikt als er nergens tijden staan; "zaterdag 10-16, verder op afspraak" heeft gewoon tijden. */
-export const byAppointment = text => /\bgeen vaste openingstijden\b|\b(?:alleen|uitsluitend|enkel|bezoek\w*|showroom|winkel)\s+(?:is\s+)?(?:graag\s+)?(?:op|na|volgens)\s+(?:telefonische\s+)?afspraak|\bopeningstijden\W{0,5}(?:op|na|volgens)\s+afspraak|\b(?:open\s+|visits?\s+)?by appointment only\b|\bopen(?:ing)?\s+(?:only\s+)?by appointment\b/i.test(text);
+// "vrijblijvend bezichtigen op afspraak" (Antiek & Chique), "Openingstijden: Mail of bel even voor een afspraak." (Antiekeprenten): zonder cijfers ertussen.
+export const byAppointment = text => /\bgeen vaste openingstijden\b|\b(?:alleen|uitsluitend|enkel|bezoek\w*|bezichtig\w*|showroom|winkel)\s+(?:is\s+)?(?:graag\s+)?(?:alleen\s+|uitsluitend\s+)?(?:op|na|volgens)\s+(?:telefonische\s+)?afspraak|\bopeningstijden\W{0,5}(?:op|na|volgens)\s+afspraak|\bopeningstijden\s*:[^.\n\d]{0,40}\bafspraak\b|\b(?:open\s+|visits?\s+)?by appointment only\b|\bopen(?:ing)?\s+(?:only\s+)?by appointment\b/i.test(text);
 /** addr: adres van de winkel. Meerdere vestigingen met eigen tijden op één pagina (Het Boelhuys /winkels): dan het stuk vanaf de eigen straat. */
 export function hoursFromHtml(html, addr = '') {
   // Ankers: de straat ("Spoorstraat 60") of anders de postcode ("6902 PA": De Liemers schrijft "Hengelder 26A", OSM "Hengelderweg 26-A").
@@ -203,7 +211,15 @@ export function hoursFromHtml(html, addr = '') {
   return parseHoursNL(text, town) ?? ats.reduce((r, at) => r ?? block(at), null) ?? hoursLD(html) ?? microLD;
 }
 
-/** Sleutel voor de cache: host + pad, zonder www en slash. Winkels van één keten op één pagina delen hem. */
+/** "Molenstraat 39, …" en op de site staat "Molenstraat 51" maar nergens "Molenstraat 39": dat adres (de buurwinkel), anders null.
+ *  Alleen het eerste getal telt (214-216 = 214, 39a = 39). */
+export function neighbour(addr, text) {
+  const m = /^(\D{5,}?)\s+(\d+)/.exec((addr ?? '').split(',')[0].trim()); if (!m) return null;
+  const nums = [...text.matchAll(new RegExp(`(?<!\\p{L})${m[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(\\d+)`, 'giu'))].map(x => x[1]);
+  return nums.length && !nums.includes(m[2]) ? `${m[1]} ${nums[0]}` : null;
+}
+
+/** Sleutel voor de cache:host + pad, zonder www en slash. Winkels van één keten op één pagina delen hem. */
 export const siteKey = u => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return x.host.replace(/^www\./, '').toLowerCase() + x.pathname.replace(/\/$/, ''); } catch { return null; } };
 
 /** Niet gelezen (fout, blokkade, even geen tijden op de pagina)? Dan de laatst gelezen tijden houden, tot 60 dagen oud.
