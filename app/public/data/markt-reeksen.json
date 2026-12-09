@@ -3,6 +3,7 @@
 "/markt/3e-nijmeegse-super-snuffelmarkt-bij-vasim-events-nijmegen/": ["Nijmegen"],
 "/markt/antiek-de-steeg/": ["De Steeg"],
 "/markt/antiek-en-curiosa-fair-kasteelpark-cannenburch-vaassen/": ["Vaassen"],
+"/markt/appelscha-boerestreekmarkt/": ["Appelscha"],
 "/markt/assen-drentse-vlooienmarkt/": ["Assen"],
 "/markt/braderie-ede/": ["Ede"],
 "/markt/braderie-en-vlooienmarkt-eurohal-zuidbroek/": ["Zuidbroek","2026-11-22"],
@@ -25,9 +26,11 @@
 "/markt/garagesale-heerlen/": ["Heerlen"],
 "/markt/garagesale-maastricht/": ["Maastricht"],
 "/markt/gouda-curiosa/": ["Gouda"],
+"/markt/groningen-stadjersmarkt-martiniplaza/": ["Groningen"],
 "/markt/hardenberg-evenementenhal/": ["Hardenberg"],
 "/markt/jaarmarkt-s-graveland/": ["S graveland"],
 "/markt/jaarmarkt-wognum/": ["Wognum"],
+"/markt/klazienaveen-bloemen-geraniummarkt/": ["Klazienaveen"],
 "/markt/kofferbakmarkt-katwijk/": ["Katwijk"],
 "/markt/kofferbakmarkt-nuenen/": ["Nuenen"],
 "/markt/kofferbakmarkt-reuver/": ["Reuver"],
@@ -51,6 +54,7 @@
 "/markt/openlucht-snuffelmarkt-gorinchem/": ["Gorinchem"],
 "/markt/openlucht-snuffelmarkt-veldhoven/": ["Veldhoven"],
 "/markt/parijse-markt-berlicum/": ["Berlicum"],
+"/markt/rolde-kleintje-roldermarkt-2e-paasdag/": ["Rolde"],
 "/markt/rommelmarkt-berkel-en-rodenrijs/": ["Berkel en Rodenrijs"],
 "/markt/rommelmarkt-best/": ["Best"],
 "/markt/rommelmarkt-breda/": ["Breda"],
@@ -178,5 +182,6 @@
 "/markt/vlooienmarkt-zoetermeer/": ["Zoetermeer"],
 "/markt/vlooienmarkt-zwaag-hoorn/": ["Zwaag/Hoorn"],
 "/markt/vlooienmarkt-zwolle/": ["Zwolle"],
-"/markt/vrijmarkt-emmen/": ["Emmen"]
+"/markt/vrijmarkt-emmen/": ["Emmen"],
+"/markt/zwolse-vlooienmarkt-blauwvingerdagen-zwolle/": ["Zwolle"]
 }
