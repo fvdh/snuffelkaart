@@ -1,5 +1,15 @@
 import { it, expect } from 'vitest';
-import { merge, vanished, toFiles, placeRows, toExtra, placeNames, dedupe } from './db.mjs';
+import { merge, vanished, toFiles, placeRows, toExtra, placeNames, dedupe, gmbDup } from './db.mjs';
+
+it('gemeenteblad-markt valt weg naast dezelfde markt van de organisator (Landgraaf 20 dec, 1,8 km uit elkaar)', () => {
+  const m = (id, place, lat, date = '2026-12-20') => ({ id, place, date, lat, lon: 6.0 });
+  const vac = m('vac-x', 'Landgraaf', 50.884), gmb = m('gmb-1', 'Landgraaf', 50.899);
+  expect(gmbDup(gmb, [gmb, vac])).toBe(true);
+  expect(gmbDup(vac, [gmb, vac])).toBe(false); // de organisator blijft altijd
+  expect(gmbDup(gmb, [gmb, m('vac-y', 'Landgraaf', 50.884, '2026-12-27')])).toBe(false); // andere dag
+  expect(gmbDup(gmb, [gmb, m('vac-z', 'Kerkrade', 50.884)])).toBe(false); // andere plaats
+  expect(gmbDup(gmb, [gmb, m('vac-w', 'Landgraaf', 50.86)])).toBe(false); // 4 km verder
+});
 
 it('import laat met de hand gezette velden en status staan', () => {
   const old = { id: 'a', status: 'cancel', locked: ['status', 'name'], data: { name: 'Goede naam', place: 'Oud' } };

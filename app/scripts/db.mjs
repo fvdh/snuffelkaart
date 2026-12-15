@@ -54,6 +54,11 @@ export function dedupe(places) {
   return places.filter(p => !drop.has(p.id));
 }
 
+/** Gemeenteblad-markt die ook van een organisator binnenkwam: zelfde dag en plaats, binnen 3 km (de vergunning wijst vaak naar het
+ *  midden van de gemeente; Landgraaf 20 dec lag 1,8 km naast de sporthal). De organisator heeft tijden en entree, dus die blijft.
+ *  fetch-gemeenteblad.mjs (dupOf) houdt alleen nieuwe vergunningen tegen, niet een organisator die later dezelfde markt publiceert. */
+export const gmbDup = (x, all) => x.id.startsWith('gmb-') && all.some(y => !y.id.startsWith('gmb-') && y.date === x.date && y.place === x.place && Math.hypot((y.lat - x.lat) * 111, (y.lon - x.lon) * 68) < 3);
+
 /** Rijen → bestanden voor de app (zelfde vorm als vroeger, zodat de app niet verandert). */
 export function toFiles(places, markets, from) {
   const p = dedupe(places.filter(r => r.status === 'actief').map(({ id, data: { oh, siteGuess, ...d } }) => { // siteGuess: voorstel voor beheer, niet openbaar
@@ -61,7 +66,8 @@ export function toFiles(places, markets, from) {
     return { ...d, id, ...(h ? { h } : {}) };
   }));
   const m = markets.filter(r => PUBLIC.includes(r.status) && r.date >= from).map(({ id, status, data }) => ({ ...data, t: 'm', id, status })) // t ontbrak bij Gemeenteblad-markten: die werden "Kringloop · tijden onbekend"
-    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)
+    .filter((x, _, all) => !gmbDup(x, all));
   const name = placeNames([...p, ...m].map(x => x.place));
   for (const x of [...p, ...m]) if (x.place) x.place = name(x.place);
   const generated = new Date().toISOString();
