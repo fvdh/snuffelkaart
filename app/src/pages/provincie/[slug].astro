@@ -1,6 +1,7 @@
 ---
 // Provinciepagina ("deurbordje", 9 nov): "kringloop Gelderland", "rommelmarkt Noord-Brabant". Bovenaan de aantallen en wat er zondag
-// open is, dan de kaart, de markten van de komende weken en ALLE plaatsen als links (de ingang naar de stadspagina's). Provincie per plaats: scripts/provincies.mjs.
+// open is, dan de markten (dit weekend voorop), de kaart en ALLE plaatsen als links (de ingang naar de stadspagina's). Provincie per plaats: scripts/provincies.mjs.
+// Markten boven de plaatsen (15 dec): bezoekers uit ChatGPT landen hier op de telefoon met "rommelmarkt dit weekend Limburg" en zagen eerst 42 plaatsnamen.
 import Tekst from '../../layouts/Tekst.astro';
 import MarktAgenda from '../../components/MarktAgenda.astro';
 import KaartBlok from '../../components/KaartBlok.astro';
@@ -47,14 +48,14 @@ const list = (xs: string[]) => xs.join(', ').replace(/, ([^,]*)$/, ' en $1');
     <div class="pl-acts"><a class="btn primary" href={kaart}><svg class="i" aria-hidden="true"><use href="#i-map" /></svg>Bekijk op de kaart</a></div>
   </div>
 
+  <MarktAgenda markets={ms} empty={`Dit weekend staat er in ${p.name} geen markt in onze agenda. Kijk op de kaart: die toont ook markten net over de grens.`} />
+
   <KaartBlok items={all} href={kaart} label={`Alles in ${p.name} op de kaart`} />
 
   <section aria-labelledby="h-plaatsen">
     <h2 class="pl-h" id="h-plaatsen">Kringlopen in {p.name}, per plaats</h2>
     <p class="pl-places">{[...cities].sort((a, b) => a.name.localeCompare(b.name, 'nl')).map(c => <><a href={`/${c.slug}/`}>{c.name}</a><small>{c.shops.length}</small> </>)}</p>
   </section>
-
-  <MarktAgenda markets={ms} empty={`Dit weekend staat er in ${p.name} geen markt in onze agenda. Kijk op de kaart: die toont ook markten net over de grens.`} />
 
   <section aria-labelledby="h-prov">
     <h2 class="pl-h" id="h-prov">Andere provincies</h2>

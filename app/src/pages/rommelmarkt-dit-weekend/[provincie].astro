@@ -25,6 +25,9 @@ const description = `Rommelmarkten, vlooienmarkten en kofferbakmarkten in ${pr.n
 const shown = [...days.flatMap(x => x.ms), ...next];
 const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: title, itemListElement: shown.slice(0, 50).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + ix.url(m.id), name: m.name })) };
 const others = all.filter(x => x.pr !== pr);
+// Kaart op de markten van deze pagina (15 dec: was kaal /kaart/, dus je eigen plek of heel NL; bezoekers komen vooral via ChatGPT op de telefoon).
+const lat = shown.reduce((a, m) => a + m.lat, 0) / (shown.length || 1), lon = shown.reduce((a, m) => a + m.lon, 0) / (shown.length || 1);
+const kaart = shown.length ? `/kaart/?plek=${encodeURIComponent(pr.name)}&lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}` : '/kaart/';
 ---
 <Tekst title={title} description={description} wide mail>
   {g.thin && <meta name="robots" content="noindex, follow" slot="head" />}
@@ -32,6 +35,7 @@ const others = all.filter(x => x.pr !== pr);
   <p class="tp-crumbs"><a href="/">Snuffelkaart</a> › <a href="/rommelmarkt-dit-weekend/">Dit weekend</a> › {pr.name}</p>
   <h1>Rommelmarkten vandaag en dit weekend in {pr.name}</h1>
   <p class="lede">{nu}.{wk} Met tijden, entree en of ze doorgaan; we lopen de agenda's elke nacht na.</p>
+  {shown.length > 0 && <div style="margin:16px 0 8px"><a class="btn primary" style="text-decoration:none" href={kaart}><svg class="i" aria-hidden="true"><use href="#i-map" /></svg>Bekijk ze op de kaart</a></div>}
   {days.filter(x => x.ms.length).map(x => <section>
     <h2>{dLong(x.d)}{x.d === from ? ' (vandaag)' : ''} <span style="color:var(--fg-3);font-weight:500">{x.ms.length}</span></h2>
     <ul class="rows">{x.ms.map(m => <ItemRow it={m} />)}</ul>
@@ -41,7 +45,7 @@ const others = all.filter(x => x.pr !== pr);
     <ul class="rows">{next.map(m => <ItemRow it={m} />)}</ul>
   </section>}
   {g.thin && <p>Er staan in {pr.name} op dit moment geen markten in onze agenda. Kijk bij <a href="/rommelmarkt-dit-weekend/">alle markten dit weekend</a>, of op de kaart: die toont ook markten net over de grens.</p>}
-  <div class="tp-cta"><b>Combineer met kringlopen</b><p>Op de kaart zie je welke kringlopen er open zijn, dicht bij de markt. <a href={`/kringloop-open-op-zondag/${pr.slug}/`}>Welke kringlopen in {pr.name} zijn op zondag open?</a></p><a class="btn primary" href="/kaart/">Open de kaart</a></div>
+  <div class="tp-cta"><b>Combineer met kringlopen</b><p>Op de kaart zie je welke kringlopen er open zijn, dicht bij de markt. <a href={`/kringloop-open-op-zondag/${pr.slug}/`}>Welke kringlopen in {pr.name} zijn op zondag open?</a></p><a class="btn primary" href={kaart}>Open de kaart</a></div>
   <section>
     <h2>Meer in {pr.name}</h2>
     <p><a href={`/provincie/${pr.slug}/`}>Alle markten en kringlopen in {pr.name}</a>, ook de komende maanden.</p>
