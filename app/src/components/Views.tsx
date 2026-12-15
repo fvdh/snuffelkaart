@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElemen
 import type { Item, LatLon, Place, Market } from '../lib/model';
 import { spotKey, dDay, dShort, dLong, fkm, hm, isoDay, addDays, dayStart, minutesOf, DAYS, DAYS_LONG, km, cap, CATS } from '../lib/model';
 import { tel, placeOf } from '../lib/klik';
-import { placeNow, placeDay, placeAt, marketStatus, week, isHoliday, openOn, intervals, type Status } from '../lib/hours';
+import { placeNow, placeDay, placeAt, marketStatus, week, isHoliday, dichtOp, dagLijst, openOn, intervals, type Status } from '../lib/hours';
 import { simulate, bestOrder, routeUrl, dayProposals } from '../lib/plan';
 import { groupRows, type Filters, type Group } from '../lib/filter';
 import { searchSpots, type Spot } from '../lib/pdok';
@@ -253,6 +253,7 @@ function PlaceDetail({ p, c, top, d, actions }: { p: Place; c: Ctx; top: ReactEl
     {p.kind === 'tweedehands' && <Banner icon="info"><b>Geen standaard kringloop.</b> {p.sub ? `${kindLabel(p)}: ` : ''}tweedehands, maar prijzen en aanbod kunnen anders zijn dan bij een kringloop.</Banner>}
     {w ? <section className="dv-sec"><h3>Openingstijden</h3>
       <dl className="hours">{w.map(x => <div key={x.iso} style={{ display: 'contents' }}><dt className={x.iso === today ? 'today' : ''}>{x.label}</dt><dd className={`${x.iso === today ? 'today' : ''}${x.txt.startsWith('Dicht') ? ' shut' : ''}`}>{x.txt}</dd></div>)}</dl>
+      {dichtOp(p, today).length > 0 && <p className="src"><Ic n="alert" /><span><b>Dicht op {dagLijst(dichtOp(p, today))}.</b></span></p>}
       <p className={`src${stale ? ' stale' : ''}`}><Ic n={stale ? 'alert' : 'clock'} /><span>{p.checked ? (stale ? `Laatst gecontroleerd op ${p.checked}, dat is al even geleden. Bel even voordat je gaat.` : `${p.hs === 'web' ? 'Gelezen op' : p.hs === 'bezoeker' ? 'Gezien op' : 'Laatst gecontroleerd op'} ${p.checked}`) : 'Controledatum onbekend'} · {p.hs === 'bezoeker' ? `doorgegeven door ${p.hb}, gecontroleerd door ons` : p.hs === 'web' ? <>van <a href={p.hu} target="_blank" rel="noopener">de website van de winkel</a></> : p.hs === 'fb' && p.fb ? <>van <a href={fbUrl(p.fb)} target="_blank" rel="noopener">hun Facebookpagina</a>, overgenomen door ons</> : `bron: ${p.src === 'osm' ? 'OpenStreetMap' : 'Overture Maps'}`}<br />Rond feestdagen kunnen tijden afwijken.</span></p></section>
       : <section className="dv-sec"><h3>Openingstijden</h3><div className="unknown-box"><p>{p.dicht ? <><b>{p.dichtTot ? `Gesloten tot en met ${new Date(p.dichtTot).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}.` : 'Tijdelijk gesloten.'}</b> {p.hq && <q>{p.hq}</q>} Dat staat op <a href={p.hu} target="_blank" rel="noopener">de website van de winkel</a> (gelezen op {p.dicht}). Bel even of kijk daar of hij weer open is.</>
           : p.afspraak ? <><b>Geen vaste openingstijden, alleen op afspraak.</b> {p.hq && <q>{p.hq}</q>} Dat staat op <a href={p.hu} target="_blank" rel="noopener">de website van de winkel</a> (gelezen op {p.afspraak}). Bel of mail even voordat je gaat.</>

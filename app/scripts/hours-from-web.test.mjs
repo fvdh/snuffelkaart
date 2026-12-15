@@ -40,6 +40,12 @@ describe('openingstijden van websites', () => {
     expect(oh('Reguliere openingstijden: dagelijks van 10.00 tot 18.00 uur.')).toBe('Mo-Su 10:00-18:00');
     expect(oh('Openingstijden\nWij zijn elke dag open')).toBe(null);
   });
+  it('losse sluitingsdagen: "gesloten op 25, 26 en 31 december 2026 en op 1 januari 2027", "24 t/m 31 december"', () => {
+    expect(oh('Openingstijden: dagelijks 10.00 tot 18.00 uur. Gesloten op 25, 26 en 31 december 2026 en op 1 januari 2027.'))
+      .toBe('Mo-Su 10:00-18:00; 2026 Dec 25,2026 Dec 26,2026 Dec 31 off; 2027 Jan 01 off');
+    expect(oh('Openingstijden\ndi t/m za 10-17\nWij zijn gesloten van 24 t/m 31 december')).toBe('Tu-Sa 10:00-17:00; Dec 24-31 off');
+    expect(oh('Openingstijden\nma t/m za 10-17\nzondag gesloten')).toBe('Mo-Sa 10:00-17:00');
+  });
   it('steekproef 6 nov: "open van", "zijn wij gesloten", werkdagen, zon- en feestdagen, tm, doneren', () => {
     expect(oh('Openingstijden\nMaandag: open van 10:00 tot 16:30.\nDinsdag: open van 10:00 tot 16:30.\nWoensdag: open van 10:00 tot 16:30.')).toBe('Mo-We 10:00-16:30');
     expect(oh('openingstijden\nmaandag 13:00 t/m 17:00\ndinsdag 10:00 t/m 17:00\nzaterdag 10:00 t/m 16:00\nzondag zijn wij gesloten\nContact gegevens')).toBe('Mo 13:00-17:00; Tu 10:00-17:00; Sa 10:00-16:00');

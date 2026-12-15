@@ -79,6 +79,16 @@ export function marketStatus(m: Market, now: Date): Status {
   return { cls: 'mkt', txt: `${when} · ${mSpan(m)}` };
 }
 
+/** Losse dichte dagen in het venster (kerst, feestdag, "gesloten op 31 december"): dicht, terwijl dezelfde weekdag anders open is. */
+export function closedDays(h: [number, number][][] | null | undefined, from: string, today: string): string[] {
+  if (!h) return [];
+  const wd = (i: number) => dayStart(addDays(from, i)).getDay(), t = Math.round((dayStart(today).getTime() - dayStart(from).getTime()) / 864e5);
+  return h.flatMap((iv, i) => i >= t && !iv.length && h.some((o, j) => j !== i && o.length && wd(j) === wd(i)) ? [addDays(from, i)] : []);
+}
+export const dichtOp = (p: Place, today: string) => closedDays(p.h, WIN.from, today);
+/** "vr 25 dec, za 26 dec en do 31 dec" */
+export const dagLijst = (isos: string[]) => isos.map(d => dayStart(d).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })).join(', ').replace(/, ([^,]*)$/, ' en $1');
+
 const LONG = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 /** Week ma t/m zo rond `from` voor het detail. null = onbekend. */
 export function week(p: Place, from: string, rolling = false): { iso: string; label: string; txt: string }[] | null {

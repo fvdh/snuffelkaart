@@ -149,7 +149,26 @@ export function parseHoursNL(text, place = '') {
   for (let i = 0; i < 7;) { const v = week[i] ?? 'off'; let j = i; while (j + 1 < 7 && (week[j + 1] ?? 'off') === v) j++; if (v !== 'off') parts.push(`${OSM[i]}${j > i ? '-' + OSM[j] : ''} ${v}`); i = j + 1; }
   let oh = parts.join('; ');
   if (/feestdagen[^.!\n]{0,60}gesloten|gesloten\s+op\s+(zon- en )?feestdagen/i.test(text)) oh += '; PH off';
-  return { oh };
+  return { oh: oh + closedDates(text) };
+}
+
+const MAAND = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Gesloten op 25, 26 en 31 december 2026 en op 1 januari 2027" → "; 2026 Dec 25,26,31 off; 2027 Jan 01 off".
+ *  Alleen losse dagen en reeksen binnen één maand ("24 t/m 31 december"); zonder jaartal geldt het elk jaar. */
+export function closedDates(text) {
+  const out = [];
+  for (const zin of text.matchAll(/gesloten\b([^.!\n]{0,140})/gi)) {
+    for (const m of zin[1].matchAll(new RegExp(`((?:\\d{1,2}\\s*(?:,|en|&|t/m|tot en met|-|–)?\\s*)+)\\s*(${MAAND.join('|')})(?:\\s+(20\\d\\d))?`, 'gi'))) {
+      const mo = MON[MAAND.indexOf(m[2].toLowerCase())], range = /t\/m|tot en met|-|–/.test(m[1]);
+      const ds = [...m[1].matchAll(/\d{1,2}/g)].map(x => +x[0]).filter(d => d >= 1 && d <= 31);
+      if (!ds.length || (range && ds.length !== 2)) continue;
+      // Elke dag voluit ("2026 Dec 25,2026 Dec 26"): opening_hours slikt "2026 Dec 25,26,31" niet.
+      const p = d => `${m[3] ? m[3] + ' ' : ''}${mo} ${String(d).padStart(2, '0')}`;
+      out.push(`${range ? `${p(ds[0])}-${String(ds[1]).padStart(2, '0')}` : ds.map(p).join(',')} off`);
+    }
+  }
+  return out.map(x => '; ' + x).join('');
 }
 
 const LD_DAY = { monday: 0, tuesday: 1, wednesday: 2, thursday: 3, friday: 4, saturday: 5, sunday: 6 };

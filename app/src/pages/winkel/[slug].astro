@@ -13,6 +13,7 @@ import { near, thin, genericName, weekIntervals, hoursSpec, hoursSummary, fmtTel
 import { CAT } from '../../components/ui';
 import { ix, places, markets, from, holidays, extra, prov, SITE } from '../../lib/sitedata';
 import { avg } from '../../lib/bijdragen';
+import { closedDays, dagLijst } from '../../lib/hours';
 import { DAY_CATS } from '../../lib/plan';
 
 export function getStaticPaths() {
@@ -36,6 +37,7 @@ const checked = p.checked ? dLong(p.checked).toLowerCase() : null;
 const seenName = new Set([p.name.toLowerCase()]);
 const others = places.filter(o => o !== p && km(p, o) < 5 && DAY_CATS.includes(catOf(o))).sort((a, b) => km(p, a) - km(p, b))
   .filter(o => !seenName.has(o.name.toLowerCase()) && seenName.add(o.name.toLowerCase())).slice(0, 12);
+const dicht = closedDays(p.h, from, from);
 const satOf = (o: Place) => weekIntervals(o.h, from, holidays)?.find(d => d.wd === 6)?.iv ?? [];
 const sat = others.filter(o => km(p, o) < 2.5 && satOf(o).length).slice(0, 5);
 // Anders: winkels mét tijden eerst (daar kun je heen), dan op afstand.
@@ -118,7 +120,9 @@ const fmtDate = (iso: string) => `${dLong(iso)}${iso.slice(0, 4) !== from.slice(
     <section aria-labelledby="h-tijden">
       <h2 class="pl-h" id="h-tijden">Openingstijden {h1}</h2>
       {wk ? <table class="pl-hours"><caption class="sr">Openingstijden in een gewone week</caption><tbody>{wk.map(({ wd, iv }) => <tr data-wd={wd}><th scope="row">{cap(DAYS_LONG[wd])}</th><td>{ivTxt(iv)}</td></tr>)}</tbody></table>
-        : <>
+        : null}
+      {wk && dicht.length > 0 && <p class="pl-src"><b>Dicht op {dagLijst(dicht)}.</b></p>}
+      {wk ? null : <>
           {(p.dicht || p.afspraak) && p.hq && <p class="pl-quote">“{p.hq}”</p>}
           {p.meld?.k === 'onregelmatig' && <p class="pl-quote">“{p.meld.q}”</p>}
           {(p.dicht || p.afspraak || p.meld?.k === 'onregelmatig') && <p class="pl-src">Letterlijk van <a href={p.meld?.u ?? p.hu} rel="nofollow">de website van de winkel</a>, gelezen op {dLong(p.dicht ?? p.afspraak ?? p.meld!.d).toLowerCase()}.</p>}
