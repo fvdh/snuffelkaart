@@ -49,6 +49,8 @@ function entry(m) {
 export function parseHoursNL(text, place = '') {
   // Gewone woorden voor dagen: "werkdagen" = ma t/m vr, "tm" = t/m, "zon- en feestdagen gesloten" = zondag dicht (+ PH off, zie onder).
   text = text.replace(/^werkdagen\b/gim, 'maandag t/m vrijdag').replace(/\btm\b/gi, 't/m')
+    // "Dagelijks 10.00–18.00 uur" (Kringloop Leidschendam), "elke dag", "7 dagen per week".
+    .replace(/\b(?:dagelijks|elke dag|iedere dag|alle dagen|7 dagen per week|zeven dagen per week)\b(?=[^\n]{0,30}\d)/gi, 'maandag t/m zondag')
     .replace(/\bzon-?\s*en feestdagen\s*:?\s*(gesloten|dicht)/gi, 'zondag gesloten\nOp feestdagen gesloten')
     // "10 : 00 – 17 : 00" (It Fean) en open/dicht zonder streepje: "Dinsdag\n10:00\n17:30" (Van Roon), "wo t/m zo 11:00 17:00" (1001 Lampen).
     // Niet tussen twee al complete tijden ("10:00-12:00\n13:00-17:00" = ochtend en middag).

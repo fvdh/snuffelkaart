@@ -505,14 +505,15 @@ const catOfData = (d: Record<string, any>): Cat => (d.kind === 'tweedehands' ? d
 
 /** Tijden van Facebook overnemen: plak wat er op hun pagina staat ("Maandag Gesloten / Dinsdag 10:00 - 17:00" of "di t/m za 10-17"),
  *  de websitelezer zet het om en je ziet wat er op de kaart komt. ponytail: geen eigen invoer per dag; de lezer kent de notaties al. */
-function FbHours({ r, onSave }: { r: Row; onSave: (oh: string, today: string) => Promise<unknown> }) {
+// Ook voor elke andere winkel (melding "andere tijden", 14 dec): plak de tijden van hun site of uit de melding.
+function FbHours({ r, onSave, fb = true }: { r: Row; onSave: (oh: string, today: string) => Promise<unknown>; fb?: boolean }) {
   const [txt, setTxt] = useState(''), today = new Date().toISOString().slice(0, 10);
   useEffect(() => setTxt(''), [r.id]);
   const oh: string | undefined = txt.trim() ? parseHoursNL(`Openingstijden\n${txt}`)?.oh : undefined;
   return (<div className="adm-edit">
-    <p className="src"><Ic n="globe" /><span>Open <a href={`https://www.facebook.com/${r.data.fb}`} target="_blank" rel="noopener">hun Facebookpagina <Ic n="ext" /></a>, kijk bij Info of in een recent bericht, en plak de tijden hieronder. Staan er geen tijden, sla hem dan over.</span></p>
-    <label>Tijden zoals ze op Facebook staan<textarea className="input" rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder={'Maandag Gesloten\nDinsdag 10:00 - 17:00\n… of: di t/m za 10-17'} /></label>
-    {txt.trim() && (oh ? <p className="src"><Ic n="check" /><span>Op de kaart: <b>{ohText(oh)}</b>. Gecontroleerd op vandaag, bron: hun Facebookpagina.</span></p> : <p className="bh-err">Nog niet te lezen. Schrijf het als "di t/m za 10:00-17:00" of zet elke dag op een eigen regel.</p>)}
+    {fb && <p className="src"><Ic n="globe" /><span>Open <a href={`https://www.facebook.com/${r.data.fb}`} target="_blank" rel="noopener">hun Facebookpagina <Ic n="ext" /></a>, kijk bij Info of in een recent bericht, en plak de tijden hieronder. Staan er geen tijden, sla hem dan over.</span></p>}
+    <label>{fb ? 'Tijden zoals ze op Facebook staan' : `Openingstijden ${r.data.oh ? 'wijzigen' : 'zetten'}`}<textarea className="input" rows={fb ? 4 : 2} value={txt} onChange={e => setTxt(e.target.value)} placeholder={fb ? 'Maandag Gesloten\nDinsdag 10:00 - 17:00\n… of: di t/m za 10-17' : r.data.oh ? ohText(r.data.oh) : 'di t/m za 10-17, dagelijks 10-18, of elke dag op een eigen regel'} /></label>
+    {txt.trim() && (oh ? <p className="src"><Ic n="check" /><span>Op de kaart: <b>{ohText(oh)}</b>. Gecontroleerd op vandaag, bron: {fb ? 'hun Facebookpagina' : 'hun website'}.</span></p> : <p className="bh-err">Nog niet te lezen. Schrijf het als "di t/m za 10:00-17:00" of zet elke dag op een eigen regel.</p>)}
     {oh && <button className="btn sm primary" type="button" onClick={() => { onSave(oh, today); setTxt(''); }}>Opslaan</button>}
   </div>);
 }
@@ -557,7 +558,8 @@ function Shops({ s, init = '' }: { s: Session; init?: string }) {
         <dt>Bron</dt><dd><code>{r.id}</code></dd>
         {r.locked.length > 0 && <><dt>Met de hand</dt><dd>{r.locked.join(', ')}</dd></>}
       </dl>
-      {which === 'fb' && !r.data.oh && <FbHours r={r} onSave={(oh, today) => save(r, { data: { ...r.data, oh, checked: today, hs: 'fb' }, locked: lock(r, 'oh', 'checked', 'hs') }).then(loadFb)} />}
+      {which === 'fb' && !r.data.oh ? <FbHours r={r} onSave={(oh, today) => save(r, { data: { ...r.data, oh, checked: today, hs: 'fb' }, locked: lock(r, 'oh', 'checked', 'hs') }).then(loadFb)} />
+        : <FbHours r={r} fb={false} onSave={(oh, today) => save(r, { data: { ...r.data, oh, checked: today, hs: 'web', ...(site ? { hu: site } : {}) }, locked: lock(r, 'oh', 'checked', 'hs', 'hu') })} />}
       {/* Nieuwe website (of alleen nog Facebook): vastgezet, "website weg" eraf. De wekelijkse lezer haalt er de tijden van. Leeg = geen website meer. */}
       <form className="adm-edit" onSubmit={e => { e.preventDefault(); const v = web.trim(), fb = /facebook\.com\/([^/?#]+)/i.exec(v)?.[1]; const { siteDead, website, ...data } = r.data;
         save(r, { data: fb ? { ...data, fb } : v ? { ...data, website: v } : data, locked: lock(r, 'website', 'siteDead', ...(fb ? ['fb'] : [])) }).then(() => { setWeb(''); loadDead(); }); }}>

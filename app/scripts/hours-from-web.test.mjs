@@ -36,6 +36,10 @@ describe('openingstijden van websites', () => {
     expect(oh('Openingstijden winkel\nWoensdag én zaterdag van 10-16 uur.\nInname goederen\nMaandag, dinsdag, donderdag en vrijdag van 9-12.30 uur.\nWoensdag en zaterdag van 10-15.30 uur.'))
       .toBe('We 10:00-16:00; Sa 10:00-16:00');
   });
+  it('"dagelijks" = elke dag (Kringloop Leidschendam, melding 14 dec)', () => {
+    expect(oh('Reguliere openingstijden: dagelijks van 10.00 tot 18.00 uur.')).toBe('Mo-Su 10:00-18:00');
+    expect(oh('Openingstijden\nWij zijn elke dag open')).toBe(null);
+  });
   it('steekproef 6 nov: "open van", "zijn wij gesloten", werkdagen, zon- en feestdagen, tm, doneren', () => {
     expect(oh('Openingstijden\nMaandag: open van 10:00 tot 16:30.\nDinsdag: open van 10:00 tot 16:30.\nWoensdag: open van 10:00 tot 16:30.')).toBe('Mo-We 10:00-16:30');
     expect(oh('openingstijden\nmaandag 13:00 t/m 17:00\ndinsdag 10:00 t/m 17:00\nzaterdag 10:00 t/m 16:00\nzondag zijn wij gesloten\nContact gegevens')).toBe('Mo 13:00-17:00; Tu 10:00-17:00; Sa 10:00-16:00');
