@@ -241,6 +241,11 @@ describe('problem (uitlezer melden)', () => {
     expect(problem('A', null, 1, 10, true)?.why).toMatch(/1 edities gevonden, vorige keer 10/);
     expect(problem('A', null, 0, 0, true)).toBeNull();
     expect(problem('A', null, 8, 10, false)).toBeNull();
+    // één haperende nacht (vorige stand 1 of 2 dagen oud) is geen mail; de derde nacht op rij wel
+    expect(problem('A', null, 0, 15, true, 1)).toBeNull();
+    expect(problem('A', 'HTTP 500', 0, 15, true, 2)).toBeNull();
+    expect(problem('A', null, 0, 15, true, 3)?.why).toMatch(/al 3 dagen/);
+    expect(problem('A', 'HTTP 500', 0, 0, true, 1)?.why).toMatch(/fout/); // zonder vorige stand telt een fout meteen
   });
 });
 
